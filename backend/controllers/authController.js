@@ -142,8 +142,31 @@ const sendRegisterOtp = async (req, res) => {
 // POST /api/auth/register
 // body also needs `otp`: the 6-digit code from POST /api/auth/register/send-otp.
 const register = async (req, res) => {
-	const { firstName, lastName, email, password, username, phoneNum, otp } =
-		req.body ?? {};
+	const {
+		firstName,
+		lastName,
+		email,
+		password,
+		username,
+		phoneNum,
+		otp,
+		avatarUrl,
+	} = req.body ?? {};
+
+	// Optional profile photo: must be a URL from POST /api/upload/profile.
+	if (
+		avatarUrl !== undefined &&
+		avatarUrl !== null &&
+		!isOurProfilePhoto(avatarUrl)
+	) {
+		return res.status(400).json({
+			success: false,
+			field: "avatar",
+			message:
+				"Profile photo must be an image uploaded through FilmVault.",
+		});
+	}
+	const photoUrl = avatarUrl ?? null;
 
 	if (
 		!firstName?.trim() ||
@@ -226,7 +249,7 @@ const register = async (req, res) => {
 		const fullName = `${firstName.trim()} ${lastName.trim()}`;
 
 		const [result] = await pool.query(
-			"INSERT INTO `USER` (role, email, password, username, name, first_name, last_name, phone_num) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			"INSERT INTO `USER` (role, email, password, username, name, first_name, last_name, phone_num, profile_photo_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			[
 				"customer",
 				cleanEmail,
@@ -236,6 +259,7 @@ const register = async (req, res) => {
 				firstName.trim(),
 				lastName.trim(),
 				phone,
+				photoUrl,
 			],
 		);
 
@@ -252,6 +276,7 @@ const register = async (req, res) => {
 				email: cleanEmail,
 				role: "customer",
 				branchId: null,
+				avatarUrl: photoUrl,
 			},
 		});
 	} catch (error) {
@@ -312,6 +337,7 @@ const login = async (req, res) => {
 				role: matchedUser.role,
 				// Admins manage one branch; the admin pages send this as ?branchId=.
 				branchId: matchedUser.branch_id ?? null,
+				avatarUrl: matchedUser.profile_photo_url ?? null,
 			},
 		});
 	} catch (error) {
@@ -517,12 +543,10 @@ const createGoogleUser = async ({
 const googleAuth = async (req, res) => {
 	const credential = req.body?.credential;
 	if (typeof credential !== "string" || !credential) {
-		return res
-			.status(400)
-			.json({
-				success: false,
-				message: "Google credential is required.",
-			});
+		return res.status(400).json({
+			success: false,
+			message: "Google credential is required.",
+		});
 	}
 
 	let profile;
@@ -594,6 +618,7 @@ const googleAuth = async (req, res) => {
 				email: user.email,
 				role: user.role,
 				branchId: user.branch_id ?? null,
+				avatarUrl: user.profile_photo_url ?? null,
 			},
 		});
 	} catch (error) {

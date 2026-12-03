@@ -9,6 +9,10 @@ import Footer from "../../components/Footer.jsx";
 import { registerUser, sendRegisterOtp, googleLogin } from "../../api/auth.js";
 import { saveToken } from "../../api/authToken.js";
 import { saveUser } from "../../api/session.js";
+import {
+	checkAvatarFile,
+	uploadProfilePhoto,
+} from "../../utils/uploadImage.js";
 import GoogleButton from "../../components/GoogleButton.jsx";
 import heroBg from "../../assets/images/hero-bg.png";
 import "../../styles/SignUp.css";
@@ -376,6 +380,14 @@ function SignUp() {
 	const [resendSeconds, setResendSeconds] = useState(60);
 	const photoInputRef = useRef(null);
 
+	// The chosen File itself (form.photoPreview is only a temporary blob: URL
+	// for showing it on screen, it can't be sent to the server).
+	const [photoFile, setPhotoFile] = useState(null);
+	const [photoError, setPhotoError] = useState("");
+	// Already uploaded to Cloudinary but sign up failed afterwards (wrong code...).
+	// Reused on retry so the same file isn't uploaded twice: { file, url }
+	const uploadedPhoto = useRef(null);
+
 	const set = (field) => (e) => {
 		const value =
 			e.target.type === "checkbox" ? e.target.checked : e.target.value;
@@ -435,6 +447,17 @@ function SignUp() {
 
 		if (!file) return;
 
+		const problem = checkAvatarFile(file);
+		if (problem) {
+			setPhotoError(problem);
+			e.target.value = "";
+			return;
+		}
+
+		setPhotoError("");
+		setPhotoFile(file);
+		uploadedPhoto.current = null;
+
 		setForm((prev) => {
 			if (prev.photoPreview) URL.revokeObjectURL(prev.photoPreview);
 
@@ -450,6 +473,10 @@ function SignUp() {
 	};
 
 	const handleRemovePhoto = () => {
+		setPhotoFile(null);
+		setPhotoError("");
+		uploadedPhoto.current = null;
+
 		setForm((prev) => {
 			if (prev.photoPreview) URL.revokeObjectURL(prev.photoPreview);
 
@@ -600,7 +627,35 @@ function SignUp() {
 		setCodeError("");
 
 		try {
+			// 1. Upload the profile photo first (optional). The code isn't used up
+			// until the account is created, so a failure here is safe to retry.
+			let avatarUrl = null;
+			if (photoFile) {
+				if (uploadedPhoto.current?.file === photoFile) {
+					avatarUrl = uploadedPhoto.current.url;
+				} else {
+					try {
+						avatarUrl = await uploadProfilePhoto(photoFile);
+						uploadedPhoto.current = {
+							file: photoFile,
+							url: avatarUrl,
+						};
+					} catch (err) {
+						setSubmitError(
+							err.message === "Failed to fetch"
+								? "Couldn't reach the server. Check your connection and try again."
+								: `Profile photo upload failed: ${
+										err.message || "please try again."
+									} You can go back and remove the photo to continue without one.`,
+						);
+						return;
+					}
+				}
+			}
+
+			// 2. Create the account with the photo URL.
 			await registerUser({
+				avatarUrl,
 				firstName: form.firstName.trim(),
 				lastName: form.lastName.trim(),
 				email: form.email.trim(),
@@ -974,7 +1029,7 @@ function SignUp() {
 									<input
 										ref={photoInputRef}
 										type="file"
-										accept="image/png,image/jpeg"
+										accept="image/jpeg,image/png,image/webp"
 										hidden
 										onChange={handlePhoto}
 									/>
@@ -1001,7 +1056,8 @@ function SignUp() {
 											</p>
 
 											<p className="photo-upload-desc">
-												JPG or PNG · Max 5MB · Optional
+												JPG, PNG or WebP · Max 2MB ·
+												Optional
 											</p>
 										</span>
 									</button>
@@ -1017,6 +1073,12 @@ function SignUp() {
 										</button>
 									)}
 								</div>
+
+								{photoError && (
+									<p className="field-error" role="alert">
+										{photoError}
+									</p>
+								)}
 
 								<div className="form-row">
 									<div className="form-group">

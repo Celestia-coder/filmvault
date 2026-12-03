@@ -22,7 +22,7 @@ export function sendRegisterOtp({ email, username }, signal) {
 // POST /api/auth/register
 // `otp` is the code from sendRegisterOtp; the account is only created if it matches.
 export function registerUser(
-	{ firstName, lastName, email, password, username, phone, otp },
+	{ firstName, lastName, email, password, username, phone, otp, avatarUrl },
 	signal,
 ) {
 	return request("/api/auth/register", {
@@ -36,6 +36,7 @@ export function registerUser(
 			username,
 			phoneNum: phone || null,
 			otp,
+			avatarUrl: avatarUrl || null,
 		},
 	});
 }

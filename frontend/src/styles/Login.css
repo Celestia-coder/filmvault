@@ -207,13 +207,19 @@
   right: 14px;
 }
 
+/* Show/hide password button: a 36x36 click area centered on the icon, and
+   vertically centered in the field. right: 4px puts the icon the same distance
+   from the right edge as the lock icon is from the left (about 22px). */
 .input-icon-btn {
   position: absolute;
-  right: 18px;
-  width: 20px;
-  height: 20px;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
   background: none;
   border: none;
+  border-radius: 8px;
   padding: 0;
   color: var(--color-text-muted);
   cursor: pointer;
@@ -224,6 +230,12 @@
 
 .input-icon-btn:hover {
   color: var(--color-white);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.input-icon-btn:focus-visible {
+  outline: 2px solid var(--color-white);
+  outline-offset: -2px;
 }
 
 .form-input,

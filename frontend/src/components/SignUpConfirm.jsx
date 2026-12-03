@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import "../styles/SignUpConfirm.css";
 
 const CODE_LENGTH = 6;
-const RESEND_SECONDS = 60;
+const RESEND_SECONDS = 10; // keep in step with RESEND_COOLDOWN_SECONDS in services/otpService.js
 
 export default function SignUpConfirm({
 	formData = {},
 	submitError,
 	codeError,
+	minAge = 18,
 	initialSeconds = RESEND_SECONDS,
 	onBack,
 	onEdit,
@@ -127,6 +128,11 @@ export default function SignUpConfirm({
 		try {
 			const sent = await onResend?.();
 			if (sent === false) return; // the parent shows why via codeError
+			if (typeof sent === "number") {
+				// Too soon: the server told us how long is left, so keep counting down.
+				setSecondsLeft(sent);
+				return;
+			}
 			setCode(Array(CODE_LENGTH).fill(""));
 			clearCodeError();
 			setSecondsLeft(RESEND_SECONDS);
@@ -147,7 +153,7 @@ export default function SignUpConfirm({
 				"Agree to the Terms of Use and Privacy Policy to continue.";
 		}
 		if (!confirmAge) {
-			found.age = "Confirm you are at least 13 years old.";
+			found.age = `Confirm you are at least ${minAge} years old.`;
 		}
 		return found;
 	};
@@ -273,15 +279,7 @@ export default function SignUpConfirm({
 
 				<p className="notice">
 					We sent a 6-digit code to <strong>{email}</strong>. Enter it
-					below to verify your email. Didn&apos;t receive it?{" "}
-					<button
-						type="button"
-						className="notice__resend"
-						onClick={handleResend}
-						disabled={secondsLeft > 0 || resending}
-					>
-						Resend code
-					</button>
+					below to verify your email.
 				</p>
 
 				<fieldset className="code">
@@ -322,11 +320,23 @@ export default function SignUpConfirm({
 						</p>
 					)}
 
-					<p className="code__timer">
-						{secondsLeft > 0
-							? `Resend in ${timerLabel}`
-							: "You can request a new code now"}
-					</p>
+					<div className="code__resend-row">
+						<span className="code__resend-text">
+							Didn&apos;t receive the code?
+						</span>
+						<button
+							type="button"
+							className="code__resend"
+							onClick={handleResend}
+							disabled={secondsLeft > 0 || resending}
+						>
+							{resending
+								? "Sending..."
+								: secondsLeft > 0
+									? `Resend code in ${timerLabel}`
+									: "Resend code"}
+						</button>
+					</div>
 				</fieldset>
 
 				<div className="consent">
@@ -387,7 +397,7 @@ export default function SignUpConfirm({
 						/>
 						<span>
 							I confirm I am{" "}
-							<strong>at least 13 years old</strong> and the
+							<strong>at least {minAge} years old</strong> and the
 							information I provided is accurate.
 						</span>
 					</label>

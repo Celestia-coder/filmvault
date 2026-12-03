@@ -16,6 +16,7 @@ const {
 const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,}$/;
 const MIN_PASSWORD_LENGTH = 8;
+const MIN_AGE = 18; // keep in step with MIN_AGE in the frontend utils/age.js
 const MAX_NAME_PART = 75; // USER.first_name / USER.last_name are VARCHAR(75)
 
 const otpService = createOtpService();
@@ -30,6 +31,35 @@ const isOurProfilePhoto = (url) =>
 		`https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`,
 	) &&
 	url.includes("/filmvault/profiles/");
+
+// "" when `dob` ("YYYY-MM-DD") is a real past date making the person at least
+// MIN_AGE today, otherwise the message to send back.
+const dobProblem = (dob) => {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob ?? ""));
+	if (!match) return "Enter a valid date of birth.";
+	const [year, month, day] = match.slice(1).map(Number);
+	const date = new Date(Date.UTC(year, month - 1, day));
+	if (
+		date.getUTCFullYear() !== year ||
+		date.getUTCMonth() !== month - 1 ||
+		date.getUTCDate() !== day ||
+		year < 1900
+	) {
+		return "Enter a valid date of birth.";
+	}
+	const now = new Date();
+	let age = now.getUTCFullYear() - year;
+	if (
+		now.getUTCMonth() + 1 < month ||
+		(now.getUTCMonth() + 1 === month && now.getUTCDate() < day)
+	) {
+		age -= 1;
+	}
+	if (age < 0) return "Date of birth can't be in the future.";
+	if (age < MIN_AGE)
+		return `You must be at least ${MIN_AGE} years old to create an account.`;
+	return "";
+};
 
 // Existing account with the same email or username, or null.
 const findDuplicateAccount = async (cleanEmail, cleanUsername) => {
@@ -151,6 +181,7 @@ const register = async (req, res) => {
 		phoneNum,
 		otp,
 		avatarUrl,
+		dob,
 	} = req.body ?? {};
 
 	// Optional profile photo: must be a URL from POST /api/upload/profile.
@@ -220,6 +251,13 @@ const register = async (req, res) => {
 			field: "password",
 			message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
 		});
+	}
+
+	const ageMessage = dobProblem(dob);
+	if (ageMessage) {
+		return res
+			.status(400)
+			.json({ success: false, field: "dob", message: ageMessage });
 	}
 
 	const { phone, error: phoneError } = normalizePhone(phoneNum);

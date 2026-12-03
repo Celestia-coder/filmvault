@@ -377,7 +377,7 @@ function SignUp() {
 	const [codeError, setCodeError] = useState("");
 	const [googleError, setGoogleError] = useState("");
 	const [sendingCode, setSendingCode] = useState(false);
-	const [resendSeconds, setResendSeconds] = useState(60);
+	const [resendSeconds, setResendSeconds] = useState(10);
 	const photoInputRef = useRef(null);
 
 	// The chosen File itself (form.photoPreview is only a temporary blob: URL
@@ -579,13 +579,13 @@ function SignUp() {
 				username: form.displayName.trim(),
 			});
 
-			setResendSeconds(60);
+			setResendSeconds(10);
 			setStep(3);
 		} catch (err) {
 			if (err.status === 429) {
 				// A code was sent moments ago (e.g. the user went back and forth).
 				// It is still valid, so continue and carry over the remaining wait.
-				setResendSeconds(err.data?.retryAfter ?? 60);
+				setResendSeconds(err.data?.retryAfter ?? 10);
 				setStep(3);
 			} else if (err.data?.field === "username") {
 				setErrors({ displayName: err.message });
@@ -682,7 +682,9 @@ function SignUp() {
 		}
 	};
 
-	// Returns true when a new code was sent, so the Confirm step restarts its timer.
+	// Returns true when a new code was sent (the Confirm step restarts its timer),
+	// false on a real error, or a number of seconds when the server says a code
+	// was sent too recently (the Confirm step keeps counting down from that).
 	const handleResendCode = async () => {
 		setCodeError("");
 		setSubmitError("");
@@ -695,6 +697,10 @@ function SignUp() {
 
 			return true;
 		} catch (err) {
+			if (err.status === 429) {
+				return err.data?.retryAfter ?? 10;
+			}
+
 			setCodeError(
 				err.message || "Could not resend the code. Please try again.",
 			);

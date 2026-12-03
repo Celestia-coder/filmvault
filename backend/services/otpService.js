@@ -10,7 +10,7 @@ const pool = require("../config/database");
 const { sendOtpCode } = require("./emailService");
 
 const OTP_TTL_MINUTES = 10;
-const RESEND_COOLDOWN_SECONDS = 60;
+const RESEND_COOLDOWN_SECONDS = 10; // keep in step with RESEND_SECONDS in SignUpConfirm.jsx and SignUp.jsx
 const MAX_ATTEMPTS = 5;
 const OTP_PATTERN = /^\d{6}$/;
 const PURPOSES = new Set(["signup", "reset"]);

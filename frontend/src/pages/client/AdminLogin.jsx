@@ -277,7 +277,7 @@ function AdminLogin() {
                   />
                   Remember Me
                 </label>
-                <a href="/forgot-password" className="admin-forgot-link">Forgot password?</a>
+                {/* <a href="/forgot-password" className="admin-forgot-link">Forgot password?</a> */}
               </div>
 
               {status && <p className={"admin-status-message " + status.type}>{status.message}</p>}

@@ -317,6 +317,53 @@
   color: #ff6b70;
 }
 
+/* Paste at the END of styles/SignUpConfirm.css.
+   Replaces the old .notice__resend link and .code__timer line. */
+
+.code__resend-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 14px;
+}
+
+.code__resend-text {
+	font-size: 0.875rem;
+	opacity: 0.75;
+}
+
+.code__resend {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 9px 18px;
+	border: 1.5px solid #e50914; 
+	border-radius: 8px;
+	background: transparent;
+	color: #e50914;
+	font: inherit;
+	font-size: 0.875rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition:
+		background-color 0.15s ease,
+		color 0.15s ease;
+}
+
+.code__resend:hover:not(:disabled),
+.code__resend:focus-visible:not(:disabled) {
+	background: #e50914;
+	color: #fff;
+}
+
+.code__resend:disabled {
+	border-color: rgba(255, 255, 255, 0.25);
+	color: rgba(255, 255, 255, 0.55);
+	cursor: not-allowed;
+}
+
 /* ---------- Actions ---------- */
 .confirm__actions {
   display: flex;

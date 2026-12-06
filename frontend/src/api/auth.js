@@ -2,9 +2,6 @@
 // Signup + profile requests. Built on the shared request() from movies.js, so
 // errors are the same ApiError (.status, .data, .message) the other pages handle.
 // For validation errors the API also sends data.field (e.g. "email", "username").
-//
-// TODO (before real deployment): the profile endpoints trust the userId we send
-// (like the booking endpoints). Swap for a verified session/token later.
 
 import { request } from "./movies.js";
 
@@ -22,7 +19,17 @@ export function sendRegisterOtp({ email, username }, signal) {
 // POST /api/auth/register
 // `otp` is the code from sendRegisterOtp; the account is only created if it matches.
 export function registerUser(
-	{ firstName, lastName, email, password, username, phone, otp, avatarUrl },
+	{
+		firstName,
+		lastName,
+		email,
+		password,
+		username,
+		phone,
+		otp,
+		avatarUrl,
+		dob,
+	},
 	signal,
 ) {
 	return request("/api/auth/register", {
@@ -37,6 +44,7 @@ export function registerUser(
 			phoneNum: phone || null,
 			otp,
 			avatarUrl: avatarUrl || null,
+			dob: dob || null,
 		},
 	});
 }

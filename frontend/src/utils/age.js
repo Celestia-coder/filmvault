@@ -1,4 +1,5 @@
 // utils/age.js
+// Date-of-birth rules shared by the sign-up pages.
 
 export const MIN_AGE = 18;
 export const OLDEST_YEAR = 1900;

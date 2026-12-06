@@ -102,6 +102,32 @@ async function uploadPoster(file) {
 	return data.url;
 }
 
+// The backend says e.g. "Cannot delete this movie yet: upcoming showtimes remain
+// at Venice McKinley (1). Ask that branch to remove them first." Shown to the
+// admin as a shorter, plainer sentence. Any other message is shown unchanged.
+function friendlyDeleteMessage(message) {
+	const fallback = message || "Failed to delete movie.";
+	const listed = /remain at (.+?)\.\s+Ask/i.exec(fallback)?.[1];
+	if (!listed) return fallback;
+
+	const branches = [...listed.matchAll(/([^,(]+?)\s*\((\d+)\)/g)].map(
+		(match) => ({ name: match[1].trim(), count: Number(match[2]) }),
+	);
+	if (branches.length === 0) return fallback;
+
+	if (branches.length === 1) {
+		const { name, count } = branches[0];
+		return count === 1
+			? `${name} still has 1 upcoming showtime for this movie. Ask that branch to remove it first, then try again.`
+			: `${name} still has ${count} upcoming showtimes for this movie. Ask that branch to remove them first, then try again.`;
+	}
+
+	const list = branches
+		.map(({ name, count }) => `${name} (${count})`)
+		.join(", ");
+	return `These branches still have upcoming showtimes for this movie: ${list}. Ask them to remove these first, then try again.`;
+}
+
 // Converts the backend's DB column names to the camelCase used in this file.
 function normalizeMovie(row) {
 	return {
@@ -453,6 +479,20 @@ function MovieManagement() {
 
 	const [deletingId, setDeletingId] = useState(null);
 
+	// Popup for errors (replaces the browser's alert box): { title, message } or null.
+	const [notice, setNotice] = useState(null);
+	const showNotice = (title, message) => setNotice({ title, message });
+
+	// Esc closes the popup.
+	useEffect(() => {
+		if (!notice) return undefined;
+		const handleKeyDown = (event) => {
+			if (event.key === "Escape") setNotice(null);
+		};
+		document.addEventListener("keydown", handleKeyDown);
+		return () => document.removeEventListener("keydown", handleKeyDown);
+	}, [notice]);
+
 	// A new (or removed) preview gets a fresh chance to load.
 	useEffect(() => {
 		setPreviewBroken(false);
@@ -702,7 +742,10 @@ function MovieManagement() {
 			const data = await res.json();
 
 			if (!data.success) {
-				alert(data.message || "Failed to save movie.");
+				showNotice(
+					"Couldn't save the movie",
+					data.message || "Failed to save movie.",
+				);
 				return;
 			}
 
@@ -710,7 +753,10 @@ function MovieManagement() {
 			closeForm();
 		} catch (err) {
 			console.error("handleFormSubmit error:", err);
-			alert("Something went wrong while saving the movie.");
+			showNotice(
+				"Something went wrong",
+				"Something went wrong while saving the movie. Please try again.",
+			);
 		} finally {
 			setIsSaving(false);
 		}
@@ -725,14 +771,20 @@ function MovieManagement() {
 			const data = await res.json();
 
 			if (!data.success) {
-				alert(data.message || "Failed to delete movie.");
+				showNotice(
+					"Can't delete this movie",
+					friendlyDeleteMessage(data.message),
+				);
 				return;
 			}
 
 			await fetchMovies();
 		} catch (err) {
 			console.error("handleDeleteConfirm error:", err);
-			alert("Something went wrong while deleting the movie.");
+			showNotice(
+				"Something went wrong",
+				"Something went wrong while deleting the movie. Please try again.",
+			);
 		} finally {
 			setDeletingId(null);
 		}
@@ -1358,6 +1410,48 @@ function MovieManagement() {
 								onClick={() => setDeletingId(null)}
 							>
 								No
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{notice && (
+				<div
+					className="delete-modal-overlay notice-modal-overlay"
+					role="alertdialog"
+					aria-modal="true"
+					aria-labelledby="notice-modal-title"
+					aria-describedby="notice-modal-message"
+					onClick={() => setNotice(null)}
+				>
+					<div
+						className="delete-modal-card"
+						onClick={(event) => event.stopPropagation()}
+					>
+						<div className="delete-modal-icon">
+							<IconAlertTriangle />
+						</div>
+						<p
+							id="notice-modal-title"
+							className="delete-modal-question"
+						>
+							{notice.title}
+						</p>
+						<p
+							id="notice-modal-message"
+							className="notice-modal-message"
+						>
+							{notice.message}
+						</p>
+						<div className="delete-modal-actions">
+							<button
+								type="button"
+								className="delete-modal-btn delete-modal-btn--ok"
+								onClick={() => setNotice(null)}
+								autoFocus
+							>
+								OK
 							</button>
 						</div>
 					</div>

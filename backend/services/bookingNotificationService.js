@@ -5,6 +5,7 @@ const {
 	sendCancellationNotice,
 } = require("./emailService");
 const { createTicketQrService } = require("./ticketQrService");
+const { emailPosterUrl } = require("../utils/emailPoster");
 
 // One row per ticket. Read the recipient and booking facts from committed
 // server records, never from the request that initiated the operation.
@@ -54,32 +55,6 @@ const DISCOUNT_NOTES = {
 };
 
 const positiveId = (value) => Number.isInteger(value) && value > 0;
-
-// Seeded movie posters use TMDB's public image CDN. Local/bundled filenames
-// have no verified HTTPS asset origin for email, so omit them rather than
-// guessing a deployment URL or embedding an unsafe third-party image.
-function emailPosterUrl(value) {
-	if (typeof value !== "string" || value !== value.trim()) return undefined;
-	try {
-		const url = new URL(value);
-		if (
-			url.protocol !== "https:" ||
-			url.hostname !== "image.tmdb.org" ||
-			url.username ||
-			url.password ||
-			url.port ||
-			url.search ||
-			url.hash ||
-			!/^\/t\/p\/[^/]+\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$/i.test(
-				url.pathname,
-			)
-		)
-			return undefined;
-		return url.href;
-	} catch {
-		return undefined;
-	}
-}
 
 function createBookingNotifier({
 	db = pool,
@@ -164,6 +139,8 @@ function createBookingNotifier({
 				(row) =>
 					`${String.fromCharCode(64 + Number(row.row_num))}${row.seat_num}`,
 			),
+			// Shown on both confirmation and cancellation emails.
+			posterUrl: emailPosterUrl(first.poster),
 		};
 		let data = common;
 		let qrAttachment;
@@ -203,7 +180,6 @@ function createBookingNotifier({
 				bookingFee: feeCents / 100,
 				amountPaid: total,
 				movieRating: first.age_rating || undefined,
-				posterUrl: emailPosterUrl(first.poster),
 				runtimeMinutes: Number(first.duration) || undefined,
 				paymentMethod:
 					PAYMENT_METHODS[first.payment_method] ??

@@ -13,6 +13,12 @@ import {
 	checkAvatarFile,
 	uploadProfilePhoto,
 } from "../../utils/uploadImage.js";
+import {
+	MIN_AGE,
+	OLDEST_YEAR,
+	todayISO,
+	validateDob,
+} from "../../utils/age.js";
 import GoogleButton from "../../components/GoogleButton.jsx";
 import heroBg from "../../assets/images/hero-bg.png";
 import "../../styles/SignUp.css";
@@ -398,6 +404,13 @@ function SignUp() {
 		}));
 	};
 
+	// Date picker: refuse a 5+ digit year as it is typed (Chrome allows up to 6).
+	const handleDobChange = (e) => {
+		const value = e.target.value;
+		if (/^\d{5,}-/.test(value)) return;
+		setForm((prev) => ({ ...prev, dob: value }));
+	};
+
 	const handlePhoneKeyDown = (e) => {
 		if (e.ctrlKey || e.metaKey || e.altKey) return;
 		if (e.key.length > 1) return;
@@ -532,9 +545,8 @@ function SignUp() {
 				"At least 3 characters: letters, numbers, underscore only.";
 		}
 
-		if (!form.dob) {
-			next.dob = "Date of birth is required.";
-		}
+		const dobError = validateDob(form.dob);
+		if (dobError) next.dob = dobError;
 
 		if (!form.phone.trim()) {
 			next.phone = "Phone number is required.";
@@ -661,6 +673,7 @@ function SignUp() {
 				email: form.email.trim(),
 				password: form.password,
 				username: form.displayName.trim(),
+				dob: form.dob,
 				// The +63 prefix is shown in the UI; the backend stores 09XXXXXXXXX.
 				phone: form.phone
 					? PH_COUNTRY_CODE + form.phone.replace(/\s/g, "")
@@ -1137,8 +1150,10 @@ function SignUp() {
 												className="form-input"
 												type="date"
 												autoComplete="bday"
+												min={`${OLDEST_YEAR}-01-01`}
+												max={todayISO()}
 												value={form.dob}
-												onChange={set("dob")}
+												onChange={handleDobChange}
 											/>
 										</div>
 
@@ -1321,6 +1336,7 @@ function SignUp() {
 									location: form.city,
 									favoriteGenres: form.genres,
 								}}
+								minAge={MIN_AGE}
 								initialSeconds={resendSeconds}
 								onBack={() => {
 									setErrors({});

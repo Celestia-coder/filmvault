@@ -221,7 +221,7 @@ const createShowtime = async (req, res) => {
 
 	try {
 		const [movieRows] = await pool.query(
-			"SELECT movie_id FROM MOVIE WHERE movie_id = ?",
+			"SELECT movie_id FROM MOVIE WHERE movie_id = ? AND deleted_at IS NULL",
 			[movieId],
 		);
 		if (movieRows.length === 0) {
@@ -243,8 +243,9 @@ const createShowtime = async (req, res) => {
 		}
 
 		// Guard against double-booking the same cinema at the same date/time.
+		// Soft-deleted showtimes are gone as far as admins can see, so they never block.
 		const [conflicts] = await pool.query(
-			"SELECT screening_id FROM SCREENING WHERE cinema_id = ? AND show_date = ? AND show_time = ?",
+			"SELECT screening_id FROM SCREENING WHERE cinema_id = ? AND show_date = ? AND show_time = ? AND deleted_at IS NULL",
 			[cinemaId, showDate, showTime],
 		);
 		if (conflicts.length > 0) {
@@ -374,7 +375,7 @@ const createUpdateShowtime =
 			}
 
 			const [conflicts] = await conn.query(
-				"SELECT screening_id FROM SCREENING WHERE cinema_id = ? AND show_date = ? AND show_time = ? AND screening_id != ?",
+				"SELECT screening_id FROM SCREENING WHERE cinema_id = ? AND show_date = ? AND show_time = ? AND screening_id != ? AND deleted_at IS NULL",
 				[cinemaId, showDate, showTime, id],
 			);
 			if (conflicts.length > 0) {

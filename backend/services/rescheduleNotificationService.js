@@ -1,12 +1,13 @@
 const { isValidRecipient } = require("../utils/mailer");
 const { sendRescheduleNotice } = require("./emailService");
+const { emailPosterUrl } = require("../utils/emailPoster");
 
 // One row per ticket, restricted to the changed screening and its branch.
 // The recipient is always read from USER, never from the admin request.
 const AFFECTED_BOOKINGS_SQL = `
     SELECT p.purchase_id, p.reference_code,
          COALESCE(NULLIF(TRIM(p.contact_email), ''), u.email) AS customer_email,
-         u.name AS customer_name, m.title AS movie_title,
+         u.name AS customer_name, m.title AS movie_title, m.poster,
          se.row_num, se.seat_num
   FROM TICKET t
   JOIN TOTAL_PURCHASE p ON p.purchase_id = t.purchase_id
@@ -184,6 +185,7 @@ function createRescheduleNotifier({
 							customerName: booking.customer_name,
 							referenceCode: booking.reference_code,
 							movieTitle: booking.movie_title,
+							posterUrl: emailPosterUrl(booking.poster),
 							seats: booking.seats,
 							previous: {
 								date: String(previous.show_date),

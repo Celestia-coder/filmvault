@@ -1,12 +1,5 @@
 // controllers/bookingController.js
-// Admin booking management.
-//
-//   GET   /api/admin/bookings                        list bookings for the admin's branch
-//   PATCH /api/admin/bookings/:id                    cancel a booking and release its seats
-//   GET   /api/admin/bookings/:id/id-images          URLs to view all of a booking's ID photos
-//   GET   /api/admin/bookings/:id/id-image           same as id-images (older name)
-//   GET   /api/admin/bookings/:id/id-image/file      serves a locally stored ID photo
-//
+
 // A "booking" is one TOTAL_PURCHASE row. Its movie, showtime and branch are not
 // stored on the purchase: they come from its TICKETs, so queries join
 // TICKET -> SCREENING -> CINEMA. purchase_id is returned as booking_id.
@@ -14,15 +7,20 @@
 // ID photos: each discounted (senior/PWD) seat has its own photo, stored in
 // BOOKING_ID_IMAGE (one row per purchase + seat).
 //
-// TODO: no auth yet. Branch scoping relies on ?branchId= from the client.
+// Auth: every route except the ID photo file is behind requireAdmin (see
+// routes/bookingRoutes.js). The branch always comes from the verified login token
+// (req.auth.branchId); a ?branchId= in the URL is ignored, so an admin can only
+// ever see and change their own branch.
+// The ID photo file route can't use the login header (an <img> tag can't send
+// one), so it accepts a short-lived signed link made by getBookingIdImages.
 
 const path = require("path");
+const jwt = require("jsonwebtoken");
 const pool = require("../config/database");
 const cloudinary = require("../config/cloudinary");
 const {
 	createBookingNotifier,
 } = require("../services/bookingNotificationService");
-const { parseBranchId } = require("../utils/branchScope");
 const { notificationAdmin } = require("../utils/notificationAuth");
 
 const bookingNotifier = createBookingNotifier();
@@ -99,20 +97,55 @@ const formatBooking = (row) => ({
 const isPositiveInt = (value) =>
 	Number.isInteger(Number(value)) && Number(value) > 0;
 
-// GET /api/admin/bookings?branchId=&status=&date=&movieId=
-// branchId is required: admins only see their own branch.
+// The admin's branch from the verified login token, or null.
+const adminBranchId = (req) => {
+	const branchId = Number(req.auth?.branchId);
+	return Number.isInteger(branchId) && branchId > 0 ? branchId : null;
+};
+
+const NO_BRANCH = {
+	success: false,
+	message: "Admin access required.",
+};
+
+// Signed, short-lived link for one ID photo file (used by <img> tags, which can't
+// send the login header). Only issued to a logged-in admin for their own branch.
+const ID_LINK_MINUTES = 5;
+const signIdLink = (bookingId, seatId, branchId) =>
+	jwt.sign(
+		{ purpose: "id-photo", bookingId, seatId, branchId },
+		process.env.AUTH_TOKEN_SECRET,
+		{ algorithm: "HS256", expiresIn: `${ID_LINK_MINUTES}m` },
+	);
+const verifyIdLink = (token, bookingId, seatId) => {
+	try {
+		const p = jwt.verify(token, process.env.AUTH_TOKEN_SECRET, {
+			algorithms: ["HS256"],
+		});
+		if (
+			p.purpose !== "id-photo" ||
+			Number(p.bookingId) !== bookingId ||
+			Number(p.seatId) !== seatId
+		)
+			return null;
+		return Number(p.branchId);
+	} catch {
+		return null;
+	}
+};
+
+// GET /api/admin/bookings?status=&date=&movieId=
+// Admins only see their own branch (taken from the login token).
 // date filters on the showtime date (show_date), not the purchase date.
 // Results are newest booking first.
 const getAdminBookings = async (req, res) => {
 	const { status, date, movieId } = req.query;
 
-	const scope = parseBranchId(req.query.branchId, { required: true });
-	if (scope.error) {
-		return res.status(400).json({ success: false, message: scope.error });
-	}
+	const branchId = adminBranchId(req);
+	if (!branchId) return res.status(403).json(NO_BRANCH);
 
 	const conditions = ["c.branch_id = ?"];
-	const params = [scope.branchId];
+	const params = [branchId];
 
 	if (status !== undefined) {
 		if (!VALID_STATUSES.includes(status)) {
@@ -164,7 +197,7 @@ const getAdminBookings = async (req, res) => {
 	}
 };
 
-// PATCH /api/admin/bookings/:id?branchId=   body (optional): { "status": "cancelled" }
+// PATCH /api/admin/bookings/:id   body (optional): { "status": "cancelled" }
 // Cancels the booking and releases its seats. The purchase and its tickets
 // are kept (status = 'cancelled') as a record; seat availability ignores
 // tickets on cancelled purchases, so the seats become sellable again.
@@ -179,12 +212,8 @@ const createCancelBooking =
 				.json({ success: false, message: "Invalid booking ID." });
 		}
 
-		const scope = parseBranchId(req.query.branchId);
-		if (scope.error) {
-			return res
-				.status(400)
-				.json({ success: false, message: scope.error });
-		}
+		const branchId = adminBranchId(req);
+		if (!branchId) return res.status(403).json(NO_BRANCH);
 
 		const requestedStatus = req.body?.status;
 		if (requestedStatus !== undefined && requestedStatus !== "cancelled") {
@@ -217,9 +246,8 @@ const createCancelBooking =
 
 			// Another branch's booking is reported as "not found" so admins can't probe for it.
 			const outOfScope =
-				scope.branchId !== null &&
-				(tickets.length === 0 ||
-					tickets.some((t) => t.branch_id !== scope.branchId));
+				tickets.length === 0 ||
+				tickets.some((t) => Number(t.branch_id) !== branchId);
 			if (purchases.length === 0 || outOfScope) {
 				await conn.rollback();
 				return res
@@ -377,13 +405,15 @@ const buildIdImageUrl = (req, bookingId, branchId, row) => {
 
 	if (stored?.startsWith(LOCAL_ID_PREFIX)) {
 		// Absolute URL: the admin page runs on a different port than this server.
-		return `${req.protocol}://${req.get("host")}/api/admin/bookings/${bookingId}/id-image/file?branchId=${branchId}&seatId=${row.seat_id}`;
+		// The link carries a signed token that expires after a few minutes.
+		const link = signIdLink(bookingId, row.seat_id, branchId);
+		return `${req.protocol}://${req.get("host")}/api/admin/bookings/${bookingId}/id-image/file?seatId=${row.seat_id}&t=${encodeURIComponent(link)}`;
 	}
 
 	return null;
 };
 
-// GET /api/admin/bookings/:id/id-images?branchId=
+// GET /api/admin/bookings/:id/id-images
 // Returns every ID photo of the booking, one per discounted seat:
 //   { success, images: [{ seat_id, seat, ticket_type, url }], url }
 // `url` is the first photo's URL, kept so an admin page written for one photo keeps working.
@@ -395,19 +425,17 @@ const getBookingIdImages = async (req, res) => {
 			.json({ success: false, message: "Invalid booking ID." });
 	}
 
-	const scope = parseBranchId(req.query.branchId, { required: true });
-	if (scope.error) {
-		return res.status(400).json({ success: false, message: scope.error });
-	}
+	const branchId = adminBranchId(req);
+	if (!branchId) return res.status(403).json(NO_BRANCH);
 
 	try {
-		const rows = await findIdReferences(id, scope.branchId);
+		const rows = await findIdReferences(id, branchId);
 		const images = rows
 			.map((row) => ({
 				seat_id: row.seat_id,
 				seat: seatLabel(row.row_num, row.seat_num),
 				ticket_type: row.ticket_type ?? null,
-				url: buildIdImageUrl(req, id, scope.branchId, row),
+				url: buildIdImageUrl(req, id, branchId, row),
 			}))
 			.filter((image) => image.url !== null);
 
@@ -428,9 +456,10 @@ const getBookingIdImages = async (req, res) => {
 	}
 };
 
-// GET /api/admin/bookings/:id/id-image/file?branchId=&seatId=
-// Sends a locally stored ID photo (the fallback storage). seatId picks which seat's
-// photo; without it, the first local photo is sent. The file name comes from the
+// GET /api/admin/bookings/:id/id-image/file?seatId=&t=<signed link>
+// Sends a locally stored ID photo (the fallback storage). Needs the signed link
+// from getBookingIdImages (valid a few minutes, one booking + seat only), and the
+// branch is read from that link. The file name comes from the
 // database and must match the server-generated pattern, so no other path on the
 // server can be requested.
 const getBookingIdImageFile = async (req, res) => {
@@ -441,24 +470,24 @@ const getBookingIdImageFile = async (req, res) => {
 			.json({ success: false, message: "Invalid booking ID." });
 	}
 
-	const scope = parseBranchId(req.query.branchId, { required: true });
-	if (scope.error) {
-		return res.status(400).json({ success: false, message: scope.error });
+	if (!isPositiveInt(req.query.seatId)) {
+		return res.status(400).json({
+			success: false,
+			message: "seatId must be a positive integer.",
+		});
 	}
+	const seatId = Number(req.query.seatId);
 
-	let seatId = null;
-	if (req.query.seatId !== undefined) {
-		if (!isPositiveInt(req.query.seatId)) {
-			return res.status(400).json({
-				success: false,
-				message: "seatId must be a positive integer.",
-			});
-		}
-		seatId = Number(req.query.seatId);
+	const branchId = verifyIdLink(String(req.query.t ?? ""), id, seatId);
+	if (!branchId) {
+		return res.status(401).json({
+			success: false,
+			message: "This ID photo link is invalid or has expired.",
+		});
 	}
 
 	try {
-		const rows = await findIdReferences(id, scope.branchId, seatId);
+		const rows = await findIdReferences(id, branchId, seatId);
 		const stored = rows
 			.map((row) => row.id_image_url)
 			.find((ref) => ref?.startsWith(LOCAL_ID_PREFIX));

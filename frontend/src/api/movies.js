@@ -1,17 +1,6 @@
 // api/movies.js
 // All movie/showtime/branch requests live here, and so does the ONE place where
 // the API's snake_case response is mapped to the shape the pages use.
-//
-//   API (DB column)        ->  Page field
-//   movie_id               ->  id
-//   poster (path/URL)      ->  poster (resolved image URL)
-//   duration (minutes)     ->  runtime ("2h 5m")
-//   age_rating             ->  rating + restriction { code, label }
-//   release_date           ->  releaseDate ("Jun 13, 2025")
-//   base_price             ->  price (number)
-//   genres (array)         ->  genres (array)
-//   cast (array of names)  ->  cast (array of names)
-//   trailer_url            ->  trailerUrl (YouTube link, may be empty)
 
 export const placeholderPoster =
 	"data:image/svg+xml," +
@@ -20,6 +9,7 @@ export const placeholderPoster =
 	);
 // import placeholderPoster from "../assets/images/movie-poster.webp";
 import { getToken } from "./authToken.js";
+import { clearUser } from "./session.js";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
 
@@ -91,6 +81,31 @@ export async function request(
 	}
 
 	const data = await response.json().catch(() => null);
+
+	// A saved login that the server no longer accepts (the 8-hour login ran out):
+	// forget it and go to the login page. Failed log-in attempts and field errors
+	// (like a wrong current password) are 401s too, so they are left alone.
+	if (
+		response.status === 401 &&
+		token &&
+		!/^\/api\/auth\/(login|google|register|send-otp|forgot-password|reset-password)/.test(
+			path,
+		) &&
+		!data?.field
+	) {
+		clearUser();
+		const onLoginPage = /^\/(admin\/)?login\/?$/.test(
+			window.location.pathname,
+		);
+		if (!onLoginPage) {
+			window.location.assign(
+				window.location.pathname.startsWith("/admin")
+					? "/admin/login"
+					: "/login",
+			);
+		}
+	}
+
 	if (!response.ok || data?.success === false) {
 		throw new ApiError(
 			data?.message || "Something went wrong.",

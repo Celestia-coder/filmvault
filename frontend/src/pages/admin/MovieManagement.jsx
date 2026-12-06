@@ -63,8 +63,12 @@ const EMPTY_FORM = {
 	trailerUrl: "",
 };
 
-// Backend API base URL.
-const API_URL = "http://localhost:5000";
+// Backend API base URL. When the site is hosted, set VITE_API_URL (e.g.
+// https://filmvault-api.onrender.com) in the frontend host's settings; without it
+// the local backend is used.
+const API_URL = (
+	import.meta.env.VITE_API_URL ?? "http://localhost:5000"
+).replace(/\/+$/, "");
 
 // Login token for the admin-only endpoints (the backend checks it).
 function authHeaders() {

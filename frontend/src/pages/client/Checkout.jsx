@@ -487,7 +487,6 @@ function Checkout() {
 
 	/* ---- state: contact ---- */
 	const [email, setEmail] = useState("");
-	const [mobile, setMobile] = useState("");
 	const [emailTouched, setEmailTouched] = useState(false);
 
 	/* ---- state: tickets and ID details (keyed by seat label, e.g. "A1") ---- */
@@ -906,33 +905,6 @@ function Checkout() {
 												Enter a valid email address.
 											</p>
 										)}
-									</div>
-									<div className="co-field">
-										<label
-											className="co-label"
-											htmlFor="co-mobile"
-										>
-											Mobile Number{" "}
-											<span className="co-hint">
-												(optional — SMS reminder)
-											</span>
-										</label>
-										<input
-											id="co-mobile"
-											type="tel"
-											className="co-input"
-											placeholder="09XXXXXXXXX"
-											autoComplete="tel"
-											value={mobile}
-											onChange={(e) =>
-												setMobile(
-													e.target.value.replace(
-														/[^\d+\s]/g,
-														"",
-													),
-												)
-											}
-										/>
 									</div>
 								</div>
 								<div className="co-note co-note--green">

@@ -15,8 +15,10 @@ import AdminSidebar from "../../components/AdminSidebar";
 
 import navSchedule from "../../assets/images/dashboard/nav-schedule.svg";
 
-// Set this to wherever your backend actually runs.
-const API_BASE = "http://localhost:5000/api";
+// Backend address. When the site is hosted, set VITE_API_URL (e.g.
+// https://filmvault-api.onrender.com) in the frontend host's settings; without it
+// the local backend is used.
+const API_BASE = `${(import.meta.env.VITE_API_URL ?? "http://localhost:5000").replace(/\/+$/, "")}/api`;
 
 // Placeholder cinema list until a real /api/cinemas (or /api/branches)
 // endpoint exists — that's the Week 3 Search & Filter ticket, not this one.

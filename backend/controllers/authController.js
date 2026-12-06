@@ -669,10 +669,9 @@ const googleAuth = async (req, res) => {
 };
 
 /* -------------------------------- profile --------------------------------- */
-// TODO (before real deployment): like the booking endpoints, these trust the
-// userId sent by the client. Now that login issues a token and
-// middleware/authenticate.js sets req.auth, switch these to read the user from
-// req.auth instead of the request.
+// Both profile routes sit behind requireLogin (routes/authRoutes.js). The user is
+// always the one in the verified login token (req.auth), so nobody can read or
+// change another account by sending a different userId.
 
 const parseUserId = (raw) => {
 	const userId = Number(raw);
@@ -735,13 +734,14 @@ const buildProfile = async (row) => {
 	};
 };
 
-// GET /api/auth/profile?userId=
+// GET /api/auth/profile   (the user comes from the login token)
 const getProfile = async (req, res) => {
-	const userId = parseUserId(req.query.userId);
+	const userId = parseUserId(req.auth?.userId);
 	if (!userId) {
-		return res.status(400).json({
+		return res.status(401).json({
 			success: false,
-			message: "userId is required and must be a positive integer.",
+			code: "UNAUTHENTICATED",
+			message: "Please log in to see your profile.",
 		});
 	}
 
@@ -767,8 +767,9 @@ const getProfile = async (req, res) => {
 };
 
 // PUT /api/auth/profile
-// body: { userId, firstName, lastName, email, phone, username,
+// body: { firstName, lastName, email, phone, username,
 //         currentPassword?, newPassword?, avatarUrl? }
+// The account is the logged-in user; a userId in the body is ignored.
 // avatarUrl: omit to keep the current photo, null to remove it, or a Cloudinary
 // URL returned by POST /api/upload/profile.
 const updateProfile = async (req, res) => {
@@ -782,11 +783,12 @@ const updateProfile = async (req, res) => {
 		newPassword,
 		avatarUrl,
 	} = req.body ?? {};
-	const userId = parseUserId(req.body?.userId);
+	const userId = parseUserId(req.auth?.userId);
 	if (!userId) {
-		return res.status(400).json({
+		return res.status(401).json({
 			success: false,
-			message: "userId is required and must be a positive integer.",
+			code: "UNAUTHENTICATED",
+			message: "Please log in to update your profile.",
 		});
 	}
 

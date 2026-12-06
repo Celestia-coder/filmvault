@@ -2,9 +2,10 @@
 const express = require("express");
 const router = express.Router();
 const { getSeatMap, updateSeatStatus } = require("../controllers/seatController");
+const requireAdmin = require("../middleware/requireAdmin");
 
-// Admin (no auth middleware yet; branch scoping comes from ?branchId=)
-router.get("/admin/cinemas/:id/seat-map", getSeatMap);
-router.put("/admin/showtimes/:id/seats/:seatId", updateSeatStatus);
+// Admin only. The branch comes from the login token, not from the URL.
+router.get("/admin/cinemas/:id/seat-map", requireAdmin, getSeatMap);
+router.put("/admin/showtimes/:id/seats/:seatId", requireAdmin, updateSeatStatus);
 
 module.exports = router;

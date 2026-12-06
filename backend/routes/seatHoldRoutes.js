@@ -3,12 +3,13 @@
 const express = require("express");
 const router = express.Router();
 const { getSeatMap, holdSeats } = require("../controllers/seatHoldController");
+const requireLogin = require("../middleware/requireLogin");
 
-// Public read
+// Public read (a logged-in user's own holds are marked using the login token)
 router.get("/showtimes/:id/seats", getSeatMap);
 
 // Used by a logged-in customer (not admin-only, so no /admin prefix).
-// No auth middleware yet: userId is read from the request body for now.
-router.post("/showtimes/:id/seats/hold", holdSeats);
+// Login required: the seats are held for the user in the login token.
+router.post("/showtimes/:id/seats/hold", requireLogin, holdSeats);
 
 module.exports = router;

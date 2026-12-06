@@ -1,29 +1,5 @@
 // controllers/customerBookingController.js
 // Customer bookings: create (checkout), list, and view one.
-// Admin booking management lives in bookingController.js.
-//
-//   POST /api/bookings                finalize a booking from the user's held seats
-//   GET  /api/bookings?userId=        the user's bookings, newest first
-//   GET  /api/bookings/:id?userId=    one booking, with everything the e-ticket needs
-//   GET  /api/tickets/verify/:token   public: what the e-ticket QR code opens (no login)
-//
-// Terms: booking = TOTAL_PURCHASE row, ticket = TICKET row, showtime = SCREENING.
-//
-// Errors look like { success: false, code, message, ... }. Checkout branches on `code`:
-//   VALIDATION_ERROR (400)    bad or missing input
-//   ID_IMAGE_REQUIRED (400)   senior/PWD ticket needs an ID photo
-//   INVALID_TAGUIG_CLAIM (400) taguigSeatIds lists a seat that is not a Senior ticket
-//   INVALID_FILE_TYPE (415)   from the upload middleware
-//   FILE_TOO_LARGE (413)      from the upload middleware
-//   HOLD_EXPIRED (409)        hold ran out or was never made
-//   SEAT_TAKEN (409)          seat no longer available; failedSeats lists them
-//   SHOWTIME_UNAVAILABLE (409)
-//   PAYMENT_FAILED (402)      payment failed; seats were released
-//   PAYMENT_REQUIRED (402)    Xendit: pay `invoice.url`, then resend with paymentRef = invoice.id
-//   PAYMENT_ALREADY_USED (409) that paid invoice is already on another booking
-//
-// TODO: userId comes from the request because there is no real auth yet.
-// Take it from the session once login sessions exist.
 
 const fs = require("fs");
 const crypto = require("crypto");
@@ -256,14 +232,14 @@ const withSnacks = async (bookings, db) => {
 	return bookings;
 };
 
-// GET /api/bookings?userId=
+// GET /api/bookings   (the user comes from the login token)
 const getUserBookings = async (req, res) => {
-	const userId = Number(req.query.userId);
+	const userId = req.auth?.userId;
 	if (!isPositiveInt(userId)) {
-		return res.status(400).json({
+		return res.status(401).json({
 			success: false,
-			code: "VALIDATION_ERROR",
-			message: "userId is required and must be a positive integer.",
+			code: "UNAUTHENTICATED",
+			message: "Please log in to see your bookings.",
 		});
 	}
 
@@ -293,12 +269,12 @@ const loadBooking = async (bookingId, db = pool) => {
 	return booking ?? null;
 };
 
-// GET /api/bookings/:id?userId=
-// The booking must belong to userId, otherwise it is a 404 (so IDs can't be
-// guessed to read other people's bookings). Stand-in until real auth.
+// GET /api/bookings/:id   (the user comes from the login token)
+// The booking must belong to the logged-in user, otherwise it is a 404 (so IDs
+// can't be guessed to read other people's bookings).
 const getBookingById = async (req, res) => {
 	const bookingId = Number(req.params.id);
-	const userId = Number(req.query.userId);
+	const userId = req.auth?.userId;
 	if (!isPositiveInt(bookingId)) {
 		return res.status(400).json({
 			success: false,
@@ -307,10 +283,10 @@ const getBookingById = async (req, res) => {
 		});
 	}
 	if (!isPositiveInt(userId)) {
-		return res.status(400).json({
+		return res.status(401).json({
 			success: false,
-			code: "VALIDATION_ERROR",
-			message: "userId is required and must be a positive integer.",
+			code: "UNAUTHENTICATED",
+			message: "Please log in to see this ticket.",
 		});
 	}
 
@@ -456,7 +432,7 @@ const discardIdFile = (file) => {
 // POST /api/bookings (multipart/form-data, or JSON when there is no ID image)
 //
 // Fields:
-//   userId, showtimeId   required
+//   showtimeId           required (the user is the logged-in customer; a userId field is ignored)
 //   seatIds              optional JSON array, e.g. [41,42]. Omit to book every seat
 //                        the user currently holds for the showtime.
 //   paymentMethod        e.g. "gcash" (default "simulated")
@@ -490,7 +466,8 @@ const createCreateBooking =
 		try {
 			const body = req.body || {};
 
-			const userId = Number(pick(body, "userId", "user_id"));
+			// Always the logged-in user, never a value sent by the browser.
+			const userId = req.auth?.userId;
 			const showtimeId = Number(pick(body, "showtimeId", "showtime_id"));
 			const paymentMethod = String(
 				pick(body, "paymentMethod", "payment_method") ?? "simulated",
@@ -507,7 +484,11 @@ const createCreateBooking =
 			).toLowerCase();
 
 			if (!isPositiveInt(userId))
-				return fail(400, "VALIDATION_ERROR", "userId is required.");
+				return fail(
+					401,
+					"UNAUTHENTICATED",
+					"Please log in to book tickets.",
+				);
 			if (!isPositiveInt(showtimeId))
 				return fail(400, "VALIDATION_ERROR", "showtimeId is required.");
 			if (!paymentMethod)

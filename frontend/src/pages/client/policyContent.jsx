@@ -18,7 +18,7 @@ export const POLICIES = {
 				],
 				list: [
 					"You are responsible for all reservations made using your account.",
-					"For your security, your session automatically ends after 15 minutes of inactivity.",
+					"For your security, your login automatically expires after 8 hours, and you will be asked to log in again.",
 				],
 			},
 			{
@@ -168,7 +168,7 @@ export const POLICIES = {
 					"All pages are served over HTTPS for secure data transmission.",
 					"Only authorized users can access reservation and payment features, and administrators have controlled access to management tools.",
 					"Inputs are validated to protect the integrity of your data.",
-					"Sessions expire after 15 minutes of inactivity.",
+					"Logins expire automatically after 8 hours.",
 				],
 			},
 			{

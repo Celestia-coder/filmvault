@@ -8,10 +8,27 @@ const {
 	profileUpload,
 	checkRealImage,
 } = require("../middleware/upload");
-const authenticate = require("../middleware/authenticate");
 const requireAdmin = require("../middleware/requireAdmin");
+const rateLimit = require("../middleware/rateLimit");
 
 const router = express.Router();
+
+// Upload limits per visitor (IP). Profile photos are uploaded at sign-up, before
+// the account exists, so that route has to stay open to logged-out visitors; the
+// limit (plus the type and 2 MB size checks) stops anyone from filling the
+// Cloudinary storage. Posters are admin only, so their limit is looser.
+const profileLimit = rateLimit({
+	windowMs: 60 * 60 * 1000,
+	max: 15,
+	keyPrefix: "profile-upload:",
+	message: "Too many photo uploads. Please try again in a while.",
+});
+const posterLimit = rateLimit({
+	windowMs: 60 * 60 * 1000,
+	max: 60,
+	keyPrefix: "poster-upload:",
+	message: "Too many poster uploads. Please try again in a while.",
+});
 
 // Sends an in-memory file to Cloudinary and resolves with the upload result.
 const uploadBuffer = (buffer, options) =>
@@ -24,11 +41,11 @@ const uploadBuffer = (buffer, options) =>
 			.end(buffer);
 	});
 
-// Poster (admin only)
+// Poster (admin only; the login token is read by the global authenticate middleware)
 router.post(
 	"/poster",
-	authenticate,
 	requireAdmin,
+	posterLimit,
 	posterUpload.single("image"),
 	checkRealImage,
 	async (req, res) => {
@@ -46,10 +63,10 @@ router.post(
 	},
 );
 
-// Profile picture (any logged-in user once auth exists), cropped to a 400x400 square
+// Profile picture (open on purpose, see profileLimit above), cropped to a 400x400 square
 router.post(
 	"/profile",
-	/* requireAuth, */
+	profileLimit,
 	profileUpload.single("image"),
 	checkRealImage,
 	async (req, res) => {

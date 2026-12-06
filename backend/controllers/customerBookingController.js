@@ -12,12 +12,15 @@
 // Errors look like { success: false, code, message, ... }. Checkout branches on `code`:
 //   VALIDATION_ERROR (400)    bad or missing input
 //   ID_IMAGE_REQUIRED (400)   senior/PWD ticket needs an ID photo
+//   INVALID_TAGUIG_CLAIM (400) taguigSeatIds lists a seat that is not a Senior ticket
 //   INVALID_FILE_TYPE (415)   from the upload middleware
 //   FILE_TOO_LARGE (413)      from the upload middleware
 //   HOLD_EXPIRED (409)        hold ran out or was never made
 //   SEAT_TAKEN (409)          seat no longer available; failedSeats lists them
 //   SHOWTIME_UNAVAILABLE (409)
 //   PAYMENT_FAILED (402)      payment failed; seats were released
+//   PAYMENT_REQUIRED (402)    Xendit: pay `invoice.url`, then resend with paymentRef = invoice.id
+//   PAYMENT_ALREADY_USED (409) that paid invoice is already on another booking
 //
 // TODO: userId comes from the request because there is no real auth yet.
 // Take it from the session once login sessions exist.
@@ -32,6 +35,10 @@ const {
 } = require("../services/bookingNotificationService");
 const { notificationCustomer } = require("../utils/notificationAuth");
 const { calculatePrice, toCents } = require("../utils/pricing");
+const {
+	isSeniorFreeScreening,
+	SENIOR_TAGUIG_FREE,
+} = require("../utils/seniorFreeTicket");
 
 const bookingNotifier = createBookingNotifier();
 
@@ -42,6 +49,7 @@ const PURCHASE_TYPES = Object.keys(TICKET_TYPE_NAMES);
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I, easy to read aloud
 const MAX_REFERENCE_ATTEMPTS = 5;
 const ID_FIELD_RE = /^idImage_(\d+)$/; // upload field name: idImage_<seatId>
+const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 
 const isPositiveInt = (value) => Number.isInteger(value) && value > 0;
 const rowLabel = (rowNum) => String.fromCharCode(64 + rowNum); // 1 -> "A"
@@ -117,6 +125,7 @@ const BOOKING_ROWS_SELECT = `
     p.user_id,
     t.ticket_id,
     t.ticket_price,
+    t.promo_code,
     tt.type AS ticket_type,
     se.row_num,
     se.seat_num,
@@ -192,6 +201,8 @@ const buildBookings = (rows) => {
 			seat: label,
 			ticket_type: r.ticket_type,
 			ticket_price: Number(r.ticket_price),
+			// "SENIOR_TAGUIG_FREE" when the ticket was free under the Taguig senior promo.
+			promo_code: r.promo_code ?? null,
 		});
 		booking.ticket_count += 1;
 		booking.tickets_total = Number(
@@ -449,9 +460,15 @@ const discardIdFile = (file) => {
 //   seatIds              optional JSON array, e.g. [41,42]. Omit to book every seat
 //                        the user currently holds for the showtime.
 //   paymentMethod        e.g. "gcash" (default "simulated")
+//   paymentRef           Xendit invoice id, only on the retry after paying
 //   discount_type        "none" | "senior" | "pwd", applies to every seat
 //   ticketTypes          optional JSON { "41": "senior", "42": "regular" } for mixed
 //                        bookings. Wins over discount_type.
+//   taguigSeatIds        optional JSON array of seat ids, e.g. [41]. Senior seats whose
+//                        holder says they live in Taguig City. On a Monday/Tuesday first
+//                        screening (see utils/seniorFreeTicket.js) those tickets are free
+//                        with no booking fee; the ID is checked at the cinema counter.
+//                        Anywhere else the claim changes nothing.
 //   idImage_<seatId>     ID photo, one per discounted seat (e.g. idImage_41). Required
 //                        for every seat whose ticket type is senior or pwd.
 //   snacks               optional JSON [{ "snackId": 1, "quantity": 2 }]. Priced from
@@ -480,6 +497,11 @@ const createCreateBooking =
 			)
 				.trim()
 				.slice(0, 50);
+			// Xendit invoice id, sent on the retry after the customer has paid.
+			const paymentRef =
+				String(pick(body, "paymentRef", "payment_ref") ?? "")
+					.trim()
+					.slice(0, 100) || undefined;
 			const discountTypeInput = String(
 				pick(body, "discountType", "discount_type") ?? "none",
 			).toLowerCase();
@@ -494,6 +516,24 @@ const createCreateBooking =
 					"VALIDATION_ERROR",
 					"paymentMethod can't be empty.",
 				);
+			// Where the e-ticket and later booking notices are emailed. Optional:
+			// when missing, notices go to the account's own email (USER.email).
+			const rawContactEmail = pick(body, "contactEmail", "contact_email");
+			let contactEmail = null;
+			if (rawContactEmail !== undefined) {
+				contactEmail = String(rawContactEmail).trim().toLowerCase();
+				if (
+					contactEmail.length > 255 ||
+					!EMAIL_PATTERN.test(contactEmail)
+				) {
+					return fail(
+						400,
+						"VALIDATION_ERROR",
+						"Enter a valid contact email address.",
+						{ field: "contactEmail" },
+					);
+				}
+			}
 			if (
 				discountTypeInput !== "none" &&
 				!PURCHASE_TYPES.includes(discountTypeInput)
@@ -560,6 +600,23 @@ const createCreateBooking =
 				}
 			}
 
+			// Seats whose senior says they live in Taguig City (optional).
+			let taguigSeatIds = new Set();
+			const rawTaguig = parseList(
+				pick(body, "taguigSeatIds", "taguig_seat_ids"),
+			);
+			if (rawTaguig !== undefined) {
+				const ids = rawTaguig.map(Number);
+				if (!ids.every(isPositiveInt)) {
+					return fail(
+						400,
+						"VALIDATION_ERROR",
+						"taguigSeatIds must be a list of seat IDs.",
+					);
+				}
+				taguigSeatIds = new Set(ids);
+			}
+
 			// Snacks: [{ snackId, quantity }], each snack listed once.
 			const snackRequests = [];
 			const rawSnacks = parseList(pick(body, "snacks"));
@@ -613,8 +670,11 @@ const createCreateBooking =
 
 				// Showtime must exist and be open.
 				const [screenings] = await conn.query(
-					`SELECT s.screening_id, s.cinema_id, s.status, m.base_price
-         FROM SCREENING s JOIN MOVIE m ON m.movie_id = s.movie_id
+					`SELECT s.screening_id, s.cinema_id, s.status, s.show_date, s.show_time,
+                c.cinema_num, m.base_price
+         FROM SCREENING s
+         JOIN MOVIE m ON m.movie_id = s.movie_id
+         JOIN CINEMA c ON c.cinema_id = s.cinema_id
          WHERE s.screening_id = ?`,
 					[showtimeId],
 				);
@@ -772,6 +832,34 @@ const createCreateBooking =
 					);
 				}
 
+				// Taguig senior promo: Mon/Tue first screening, Senior tickets only.
+				// The Taguig claim is only a claim: staff check the ID at the counter.
+				const seniorSeatIds = new Set(
+					seatTypes
+						.filter((s) => s.type === "senior")
+						.map((s) => s.seatId),
+				);
+				const badClaims = [...taguigSeatIds].filter(
+					(seatId) => !seniorSeatIds.has(seatId),
+				);
+				if (badClaims.length > 0) {
+					throw new BookingError(
+						400,
+						"INVALID_TAGUIG_CLAIM",
+						"Only Senior Citizen tickets can be marked as Taguig City residents.",
+						{ invalidSeatIds: badClaims },
+					);
+				}
+				const promoApplies = isSeniorFreeScreening({
+					showDate: screening.show_date,
+					showTime: screening.show_time,
+					cinemaNum: screening.cinema_num,
+				});
+				for (const seat of seatTypes) {
+					seat.freeTicket =
+						promoApplies && taguigSeatIds.has(seat.seatId);
+				}
+
 				// Prices always come from the database, never from the browser.
 				const [typeRows] = await conn.query(
 					"SELECT type_id, type, ticket_discount FROM TICKET_TYPE WHERE LOWER(type) IN (?)",
@@ -842,6 +930,10 @@ const createCreateBooking =
 					snacks,
 				});
 
+				// A free booking has nothing to pay, whatever method the browser sent.
+				const savedPaymentMethod =
+					price.total === 0 ? "free" : paymentMethod;
+
 				// Payment hook: anything other than { ok: true } stops the booking.
 				let payment;
 				try {
@@ -849,6 +941,7 @@ const createCreateBooking =
 						userId,
 						amount: price.total,
 						paymentMethod,
+						paymentRef,
 					});
 				} catch (paymentError) {
 					console.error("verifyPayment threw:", paymentError);
@@ -856,6 +949,27 @@ const createCreateBooking =
 						ok: false,
 						reason: "Payment could not be processed.",
 					};
+				}
+				// Not paid yet: send the invoice back and keep the seats held.
+				if (payment?.pending) {
+					throw new BookingError(
+						402,
+						"PAYMENT_REQUIRED",
+						"Complete your payment to confirm the booking.",
+						{ invoice: payment.invoice },
+					);
+				}
+				if (payment?.ok && payment.transactionId) {
+					const [used] = await conn.query(
+						"SELECT purchase_id FROM TOTAL_PURCHASE WHERE payment_ref = ?",
+						[payment.transactionId],
+					);
+					if (used.length > 0)
+						throw new BookingError(
+							409,
+							"PAYMENT_ALREADY_USED",
+							"This payment was already used for another booking.",
+						);
 				}
 				if (!payment?.ok) {
 					throw new BookingError(
@@ -884,6 +998,9 @@ const createCreateBooking =
 				// verification_token is the secret behind the e-ticket QR code.
 				let referenceCode;
 				let purchaseId;
+				// payment_ref is only written when a provider returned one, so databases
+				// without the column (database/xendit_payment.sql) keep working in auto-pass mode.
+				const paymentRefValue = payment.transactionId || null;
 				for (
 					let attempt = 1;
 					attempt <= MAX_REFERENCE_ATTEMPTS;
@@ -893,21 +1010,35 @@ const createCreateBooking =
 					try {
 						const [result] = await conn.query(
 							`INSERT INTO TOTAL_PURCHASE
-               (user_id, payment_method, total_price, purchase_datetime, status, reference_code,
-                payment_status, discount_type, verification_token)
-             VALUES (?, ?, ?, NOW(), 'confirmed', ?, 'paid', ?, ?)`,
+							(user_id, payment_method, total_price, purchase_datetime, status, reference_code,
+								payment_status, discount_type, verification_token, contact_email${paymentRefValue ? ", payment_ref" : ""})
+							VALUES (?, ?, ?, NOW(), 'confirmed', ?, 'paid', ?, ?, ?${paymentRefValue ? ", ?" : ""})`,
 							[
 								userId,
-								paymentMethod,
+								savedPaymentMethod,
 								price.total,
 								referenceCode,
 								discountType,
 								crypto.randomBytes(16).toString("hex"),
+								contactEmail,
+								...(paymentRefValue ? [paymentRefValue] : []),
 							],
 						);
 						purchaseId = result.insertId;
 						break;
 					} catch (insertError) {
+						// Same payment submitted twice at once: the UNIQUE payment_ref stops the second.
+						if (
+							insertError.code === "ER_DUP_ENTRY" &&
+							String(insertError.sqlMessage).includes(
+								"payment_ref",
+							)
+						)
+							throw new BookingError(
+								409,
+								"PAYMENT_ALREADY_USED",
+								"This payment was already used for another booking.",
+							);
 						if (
 							insertError.code !== "ER_DUP_ENTRY" ||
 							attempt === MAX_REFERENCE_ATTEMPTS
@@ -929,9 +1060,9 @@ const createCreateBooking =
 					price.tickets.map((t) => [t.seatId, t]),
 				);
 				await conn.query(
-					"INSERT INTO TICKET (purchase_id, screening_id, seat_id, type_id, ticket_price, booking_ref) VALUES ?",
+					"INSERT INTO TICKET (purchase_id, screening_id, seat_id, type_id, ticket_price, booking_ref, promo_code) VALUES ?",
 					[
-						seatTypes.map(({ seatId, type }) => [
+						seatTypes.map(({ seatId, type, freeTicket }) => [
 							purchaseId,
 							showtimeId,
 							seatId,
@@ -940,6 +1071,7 @@ const createCreateBooking =
 								2,
 							),
 							referenceCode,
+							freeTicket ? SENIOR_TAGUIG_FREE : null,
 						]),
 					],
 				);

@@ -2,13 +2,24 @@
 // Shared footer used across all CLIENT pages.
 // Import wherever needed: import Footer from '../../components/Footer';
 
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import "../styles/Footer.css";
 
-// Footer links open the new page at the top instead of where the footer was
+// Footer links open the new page at the top instead of where the footer was.
+// A link with a #section (e.g. "/movies#coming-soon") that points at the page
+// we are already on is left alone: that page scrolls to the section itself
+// (see utils/useScrollToHash.js), so jumping to the top first would just flicker.
 function FooterLink({ to, children }) {
+	const { pathname } = useLocation();
+
+	const handleClick = () => {
+		const [path, hash] = to.split("#");
+		if (hash && path === pathname) return;
+		window.scrollTo(0, 0);
+	};
+
 	return (
-		<Link to={to} onClick={() => window.scrollTo(0, 0)}>
+		<Link to={to} onClick={handleClick}>
 			{children}
 		</Link>
 	);
@@ -32,8 +43,12 @@ function Footer() {
 
 				<div className="footer-column">
 					<h4>Home</h4>
-					<FooterLink to="/movies">Now Showing</FooterLink>
-					<FooterLink to="/movies">Coming Soon</FooterLink>
+					<FooterLink to="/movies#now-showing">
+						Now Showing
+					</FooterLink>
+					<FooterLink to="/movies#coming-soon">
+						Coming Soon
+					</FooterLink>
 				</div>
 
 				<div className="footer-column">
@@ -43,8 +58,10 @@ function Footer() {
 
 				<div className="footer-column">
 					<h4>Tickets</h4>
-					<FooterLink to="/tickets">Active Tickets</FooterLink>
-					<FooterLink to="/tickets">Past Transactions</FooterLink>
+					<FooterLink to="/tickets#active">Active Tickets</FooterLink>
+					<FooterLink to="/tickets#past">
+						Past Transactions
+					</FooterLink>
 				</div>
 
 				<div className="footer-column">

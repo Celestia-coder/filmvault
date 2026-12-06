@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { clearUser } from "../../api/session.js";
+import { getToken } from "../../api/authToken.js";
+import { getAdminSession } from "../../api/admin.js";
+import { getYouTubeEmbedUrl } from "../../utils/youtube.js";
 import "../../styles/MovieManagement.css";
 
 import AdminSidebar from "../../components/AdminSidebar";
@@ -63,6 +66,12 @@ const EMPTY_FORM = {
 // Backend API base URL.
 const API_URL = "http://localhost:5000";
 
+// Login token for the admin-only endpoints (the backend checks it).
+function authHeaders() {
+	const token = getToken();
+	return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 // Frees the temporary browser preview URL created by URL.createObjectURL.
 function revokeIfBlob(url) {
 	if (url && url.startsWith("blob:")) URL.revokeObjectURL(url);
@@ -77,6 +86,7 @@ async function uploadPoster(file) {
 	// Do NOT set Content-Type here: the browser adds the multipart boundary itself.
 	const res = await fetch(`${API_URL}/api/upload/poster`, {
 		method: "POST",
+		headers: authHeaders(), // no Content-Type: the browser sets the multipart one
 		body,
 	});
 
@@ -90,6 +100,32 @@ async function uploadPoster(file) {
 		throw new Error(data.message || "Poster upload failed.");
 	}
 	return data.url;
+}
+
+// The backend says e.g. "Cannot delete this movie yet: upcoming showtimes remain
+// at Venice McKinley (1). Ask that branch to remove them first." Shown to the
+// admin as a shorter, plainer sentence. Any other message is shown unchanged.
+function friendlyDeleteMessage(message) {
+	const fallback = message || "Failed to delete movie.";
+	const listed = /remain at (.+?)\.\s+Ask/i.exec(fallback)?.[1];
+	if (!listed) return fallback;
+
+	const branches = [...listed.matchAll(/([^,(]+?)\s*\((\d+)\)/g)].map(
+		(match) => ({ name: match[1].trim(), count: Number(match[2]) }),
+	);
+	if (branches.length === 0) return fallback;
+
+	if (branches.length === 1) {
+		const { name, count } = branches[0];
+		return count === 1
+			? `${name} still has 1 upcoming showtime for this movie. Ask that branch to remove it first, then try again.`
+			: `${name} still has ${count} upcoming showtimes for this movie. Ask that branch to remove them first, then try again.`;
+	}
+
+	const list = branches
+		.map(({ name, count }) => `${name} (${count})`)
+		.join(", ");
+	return `These branches still have upcoming showtimes for this movie: ${list}. Ask them to remove these first, then try again.`;
 }
 
 // Converts the backend's DB column names to the camelCase used in this file.
@@ -109,6 +145,8 @@ function normalizeMovie(row) {
 		status: row.status,
 		trailerUrl: row.trailer_url ?? "",
 		poster: row.poster,
+		createdByBranchId: row.created_by_branch_id ?? null,
+		createdByBranchName: row.created_by_branch_name ?? null,
 	};
 }
 
@@ -415,6 +453,8 @@ function toggleGenre(list, genre) {
 }
 
 function MovieManagement() {
+	// Movies are shared, but only the branch that added one can edit/delete it.
+	const adminBranchId = getAdminSession()?.branchId ?? null;
 	const [movies, setMovies] = useState([]);
 	const [loadError, setLoadError] = useState("");
 	const [search, setSearch] = useState("");
@@ -429,6 +469,7 @@ function MovieManagement() {
 	const [posterError, setPosterError] = useState(""); // wrong type, too large, or upload failed
 	const [posterRequiredError, setPosterRequiredError] = useState(""); // no poster
 	const [genreError, setGenreError] = useState("");
+	const [trailerError, setTrailerError] = useState("");
 	const [castInput, setCastInput] = useState(""); // name being typed
 	const posterInputRef = useRef(null);
 
@@ -437,6 +478,20 @@ function MovieManagement() {
 	const [previewBroken, setPreviewBroken] = useState(false); // form preview image failed to load
 
 	const [deletingId, setDeletingId] = useState(null);
+
+	// Popup for errors (replaces the browser's alert box): { title, message } or null.
+	const [notice, setNotice] = useState(null);
+	const showNotice = (title, message) => setNotice({ title, message });
+
+	// Esc closes the popup.
+	useEffect(() => {
+		if (!notice) return undefined;
+		const handleKeyDown = (event) => {
+			if (event.key === "Escape") setNotice(null);
+		};
+		document.addEventListener("keydown", handleKeyDown);
+		return () => document.removeEventListener("keydown", handleKeyDown);
+	}, [notice]);
 
 	// A new (or removed) preview gets a fresh chance to load.
 	useEffect(() => {
@@ -495,6 +550,7 @@ function MovieManagement() {
 		setPosterError("");
 		setPosterRequiredError("");
 		setGenreError("");
+		setTrailerError("");
 		setCastInput("");
 		setFormMode("add");
 		setEditingId(null);
@@ -521,6 +577,7 @@ function MovieManagement() {
 		setPosterError("");
 		setPosterRequiredError("");
 		setGenreError("");
+		setTrailerError("");
 		setCastInput("");
 		setFormMode("edit");
 		setEditingId(movie.id);
@@ -596,24 +653,19 @@ function MovieManagement() {
 		event.preventDefault();
 		if (isSaving) return; // blocks double clicks
 
-		if (!form.posterPreview) {
-			setPosterRequiredError("Poster image is required.");
-			return;
-		}
-		// Edit mode with an old poster that can't load (e.g. a broken seeded URL).
-		if (!form.posterFile && previewBroken) {
-			setPosterRequiredError(
-				"The current poster can't be loaded. Upload a new one.",
-			);
-			return;
-		}
-		setPosterRequiredError("");
-
 		if (form.genres.length === 0) {
 			setGenreError("Select at least one genre.");
 			return;
 		}
 		setGenreError("");
+
+		// The trailer is optional, but if filled in it must be a YouTube video link.
+		const trailerUrl = form.trailerUrl.trim();
+		if (trailerUrl && !getYouTubeEmbedUrl(trailerUrl)) {
+			setTrailerError("Enter a valid YouTube video link.");
+			return;
+		}
+		setTrailerError("");
 
 		if (
 			!form.title ||
@@ -669,7 +721,7 @@ function MovieManagement() {
 				duration: Number(form.durationMinutes),
 				status: form.status,
 				price: Number(form.price),
-				trailerUrl: form.trailerUrl,
+				trailerUrl,
 				poster: posterUrl, // permanent Cloudinary URL, saved in the database
 			};
 
@@ -681,13 +733,19 @@ function MovieManagement() {
 
 			const res = await fetch(url, {
 				method,
-				headers: { "Content-Type": "application/json" },
+				headers: {
+					"Content-Type": "application/json",
+					...authHeaders(),
+				},
 				body: JSON.stringify(payload),
 			});
 			const data = await res.json();
 
 			if (!data.success) {
-				alert(data.message || "Failed to save movie.");
+				showNotice(
+					"Couldn't save the movie",
+					data.message || "Failed to save movie.",
+				);
 				return;
 			}
 
@@ -695,7 +753,10 @@ function MovieManagement() {
 			closeForm();
 		} catch (err) {
 			console.error("handleFormSubmit error:", err);
-			alert("Something went wrong while saving the movie.");
+			showNotice(
+				"Something went wrong",
+				"Something went wrong while saving the movie. Please try again.",
+			);
 		} finally {
 			setIsSaving(false);
 		}
@@ -705,19 +766,25 @@ function MovieManagement() {
 		try {
 			const res = await fetch(
 				`${API_URL}/api/admin/movies/${deletingId}`,
-				{ method: "DELETE" },
+				{ method: "DELETE", headers: authHeaders() },
 			);
 			const data = await res.json();
 
 			if (!data.success) {
-				alert(data.message || "Failed to delete movie.");
+				showNotice(
+					"Can't delete this movie",
+					friendlyDeleteMessage(data.message),
+				);
 				return;
 			}
 
 			await fetchMovies();
 		} catch (err) {
 			console.error("handleDeleteConfirm error:", err);
-			alert("Something went wrong while deleting the movie.");
+			showNotice(
+				"Something went wrong",
+				"Something went wrong while deleting the movie. Please try again.",
+			);
 		} finally {
 			setDeletingId(null);
 		}
@@ -853,28 +920,45 @@ function MovieManagement() {
 											<p className="movie-price">
 												₱ {movie.price}
 											</p>
-											<div className="movie-row-actions">
-												<button
-													type="button"
-													className="movie-edit-btn"
-													onClick={() =>
-														openEditForm(movie)
-													}
-													aria-label={`Edit ${movie.title}`}
+											{movie.createdByBranchId ===
+											adminBranchId ? (
+												<div className="movie-row-actions">
+													<button
+														type="button"
+														className="movie-edit-btn"
+														onClick={() =>
+															openEditForm(movie)
+														}
+														aria-label={`Edit ${movie.title}`}
+													>
+														<IconEdit />
+													</button>
+													<button
+														type="button"
+														className="movie-edit-btn movie-edit-btn--danger"
+														onClick={() =>
+															setDeletingId(
+																movie.id,
+															)
+														}
+														aria-label={`Delete ${movie.title}`}
+													>
+														<IconTrash />
+													</button>
+												</div>
+											) : (
+												<span
+													className="movie-owner-note"
+													style={{
+														opacity: 0.6,
+														fontSize: "0.8rem",
+													}}
 												>
-													<IconEdit />
-												</button>
-												<button
-													type="button"
-													className="movie-edit-btn movie-edit-btn--danger"
-													onClick={() =>
-														setDeletingId(movie.id)
-													}
-													aria-label={`Delete ${movie.title}`}
-												>
-													<IconTrash />
-												</button>
-											</div>
+													Added by{" "}
+													{movie.createdByBranchName ??
+														"another branch"}
+												</span>
+											)}
 										</div>
 									</article>
 								))}
@@ -1283,6 +1367,11 @@ function MovieManagement() {
 											}))
 										}
 									/>
+									{trailerError && (
+										<p className="genre-error">
+											{trailerError}
+										</p>
+									)}
 								</label>
 							</div>
 						</div>
@@ -1321,6 +1410,48 @@ function MovieManagement() {
 								onClick={() => setDeletingId(null)}
 							>
 								No
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{notice && (
+				<div
+					className="delete-modal-overlay notice-modal-overlay"
+					role="alertdialog"
+					aria-modal="true"
+					aria-labelledby="notice-modal-title"
+					aria-describedby="notice-modal-message"
+					onClick={() => setNotice(null)}
+				>
+					<div
+						className="delete-modal-card"
+						onClick={(event) => event.stopPropagation()}
+					>
+						<div className="delete-modal-icon">
+							<IconAlertTriangle />
+						</div>
+						<p
+							id="notice-modal-title"
+							className="delete-modal-question"
+						>
+							{notice.title}
+						</p>
+						<p
+							id="notice-modal-message"
+							className="notice-modal-message"
+						>
+							{notice.message}
+						</p>
+						<div className="delete-modal-actions">
+							<button
+								type="button"
+								className="delete-modal-btn delete-modal-btn--ok"
+								onClick={() => setNotice(null)}
+								autoFocus
+							>
+								OK
 							</button>
 						</div>
 					</div>

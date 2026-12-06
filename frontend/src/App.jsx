@@ -17,6 +17,7 @@ import Checkout from "./pages/client/Checkout.jsx";
 import Profile from "./pages/client/Profile.jsx"; 
 import Policies from "./pages/client/Policies.jsx";
 import VerifyTicket from "./pages/client/VerifyTicket.jsx";
+import ForgotPassword from "./pages/client/ForgotPassword.jsx";
 
 {
 	/* ADMIN SIDE */
@@ -27,6 +28,7 @@ import ScheduleManagement from "./pages/admin/ScheduleManagement.jsx";
 import MovieManagement from "./pages/admin/MovieManagement.jsx";
 import SeatSelectionManagement from "./pages/admin/SeatSelectionManagement";
 import ListOfBookings from "./pages/admin/ListOfBookings.jsx";
+import TicketVerification from "./pages/admin/TicketVerification.jsx";
 import RequireAdmin from "./components/RequireAdmin.jsx";
 
 function App() {
@@ -49,6 +51,7 @@ function App() {
 			<Route path="/terms" element={<Policies />} />
 			<Route path="/privacy" element={<Policies />} />
 			<Route path="/cookies" element={<Policies />} />
+			<Route path="/forgot-password" element={<ForgotPassword />} />
 			
 
 			{/* ADMIN SIDE */}
@@ -60,6 +63,7 @@ function App() {
 				<Route path="/admin/schedule" element={<ScheduleManagement />} />
 				<Route path="/admin/seats" element={<SeatSelectionManagement />} />
 				<Route path="/admin/bookings" element={<ListOfBookings />} />
+				<Route path="/admin/verify" element={<TicketVerification />} />
 			</Route>
 		</Routes>
 	);

@@ -1,15 +1,18 @@
 // Route: "/checkout"
 // Reached from SeatSelection, which passes the held seats and the hold expiry in route state.
 // Next page: "/tickets/:bookedId" (after a successful booking).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router";
 import Navbar from "../../components/Navbar.jsx";
 import Footer from "../../components/Footer.jsx";
+import IdPhotoCard from "../../components/IdPhotoCard.jsx";
 import heroBg from "../../assets/images/hero-bg.png";
-import moviePoster from "../../assets/images/movie-poster.webp";
+import { placeholderPoster as moviePoster } from "../../api/movies.js";
 import { getUser } from "../../api/session.js";
 import {
+	BOOKING_ERRORS,
 	createBooking,
+	fetchInvoiceStatus,
 	fetchSnacks,
 	NEEDS_NEW_SEATS,
 	PAYMENT_METHODS,
@@ -72,11 +75,6 @@ const IconWarning = (p) => (
 		<path d="M12 9v4M12 17h.01" />
 	</Icon>
 );
-const IconUpload = (p) => (
-	<Icon {...p}>
-		<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4" />
-	</Icon>
-);
 const IconLock = (p) => (
 	<Icon {...p}>
 		<rect x="3" y="11" width="18" height="11" rx="2" />
@@ -99,12 +97,6 @@ const IconCheckCircle = (p) => (
 		<path d="m8 12.5 3 3 5-6" />
 	</Icon>
 );
-const IconCamera = (p) => (
-	<Icon {...p}>
-		<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z" />
-		<circle cx="12" cy="13" r="4" />
-	</Icon>
-);
 const IconInfo = (p) => (
 	<Icon {...p}>
 		<circle cx="12" cy="12" r="10" />
@@ -117,7 +109,7 @@ const IconInfo = (p) => (
 /* ---------------------------------------------------------------- */
 
 const DISCOUNT_RATE = 0.2; // PWD + Senior Citizen
-const BOOKING_FEE_PER_TICKET = 30; // ₱30 per ticket, never discounted
+const BOOKING_FEE_PER_TICKET = 30; // ₱30 per ticket, never discounted (waived on a free ticket)
 
 const TICKET_TYPES = {
 	regular: { label: "Regular", discounted: false },
@@ -284,12 +276,13 @@ function ConfirmModal({
 								seat,
 								typeLabel,
 								discounted,
+								free,
 								price,
 								holderName,
 							}) => (
 								<ConfirmRow
 									key={seat}
-									label={`Seat ${seat} · ${typeLabel}${discounted ? " (−20%)" : ""}`}
+									label={`Seat ${seat} · ${typeLabel}${free ? " (FREE · Taguig senior)" : discounted ? " (−20%)" : ""}`}
 									note={
 										holderName
 											? `Name on ID: ${holderName}`
@@ -321,7 +314,10 @@ function ConfirmModal({
 							Contact &amp; Payment
 						</p>
 						<ConfirmRow label="Email" value={email.trim()} />
-						<ConfirmRow label="Payment" value={paymentName} />
+						<ConfirmRow
+							label="Payment"
+							value={paymentName || "No payment needed"}
+						/>
 					</section>
 
 					<section className="co-confirm-section">
@@ -364,6 +360,46 @@ function ConfirmModal({
 	);
 }
 
+/** Xendit: the customer pays on Xendit's page in a new tab while this waits. */
+function AwaitingPaymentModal({ invoiceUrl, onCancel }) {
+	return (
+		<div
+			className="co-modal-overlay"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="co-pay-title"
+		>
+			<div className="co-modal">
+				<h2 className="co-modal-title" id="co-pay-title">
+					Complete your payment
+				</h2>
+				<p className="co-modal-text" aria-live="polite">
+					Pay on Xendit's secure page. This window updates by itself
+					once the payment goes through. Test mode: use the "Simulate
+					payment" option on that page.
+				</p>
+				<div className="co-confirm-actions">
+					<button
+						type="button"
+						className="co-modal-btn co-modal-btn--ghost"
+						onClick={onCancel}
+					>
+						Cancel
+					</button>
+					<a
+						className="co-modal-btn"
+						href={invoiceUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Open payment page
+					</a>
+				</div>
+			</div>
+		</div>
+	);
+}
+
 /** Shown after the booking succeeds. */
 function PaymentSuccessModal({ onViewTicket }) {
 	return (
@@ -393,204 +429,6 @@ function PaymentSuccessModal({ onViewTicket }) {
 				>
 					View My Ticket
 				</button>
-			</div>
-		</div>
-	);
-}
-
-/* ---------------------------------------------------------------- */
-/* Simulated ID scan (DEMO ONLY)                                    */
-/* ---------------------------------------------------------------- */
-
-/**
- * Opens the camera and plays a fake "scanning" animation. It does NOT read
- * or check the ID. Swap it for a real provider's SDK (Stripe Identity,
- * Veriff, Sumsub, ...) if real verification is ever needed.
- *
- * What it does do: when the scan ends, it takes a photo of the camera frame
- * and gives it to onVerified(file). That photo is the ID image the booking
- * needs, so scanning works as another way to upload a file.
- */
-function IdScanModal({ seat, typeLabel, onVerified, onClose }) {
-	const videoRef = useRef(null);
-	const streamRef = useRef(null);
-	const [status, setStatus] = useState("starting"); // starting | ready | scanning | done | error
-	const [errorMsg, setErrorMsg] = useState("");
-	const [shot, setShot] = useState(null); // the photo taken when the scan ends
-
-	// Start the camera when the modal opens.
-	useEffect(() => {
-		let cancelled = false;
-
-		const startCamera = async () => {
-			if (!navigator.mediaDevices?.getUserMedia) {
-				setErrorMsg(
-					"Camera isn't available here. Open the site on localhost or HTTPS.",
-				);
-				setStatus("error");
-				return;
-			}
-			try {
-				const stream = await navigator.mediaDevices.getUserMedia({
-					video: { facingMode: "environment" },
-					audio: false,
-				});
-				if (cancelled) {
-					stream.getTracks().forEach((t) => t.stop());
-					return;
-				}
-				streamRef.current = stream;
-				if (videoRef.current) videoRef.current.srcObject = stream;
-				setStatus("ready");
-			} catch {
-				setErrorMsg(
-					"Camera access was blocked. Allow camera permission and try again.",
-				);
-				setStatus("error");
-			}
-		};
-
-		startCamera();
-
-		// Always release the camera when the modal closes.
-		return () => {
-			cancelled = true;
-			streamRef.current?.getTracks().forEach((t) => t.stop());
-		};
-	}, []);
-
-	// Fake 3-second scan, then take a photo of the frame as the ID image.
-	useEffect(() => {
-		if (status !== "scanning") return undefined;
-
-		const captureFailed = () => {
-			setErrorMsg(
-				"Couldn't capture the ID. Try again, or close this and upload a photo instead.",
-			);
-			setStatus("error");
-		};
-
-		const id = setTimeout(() => {
-			const video = videoRef.current;
-			if (!video || !video.videoWidth) {
-				captureFailed();
-				return;
-			}
-			const canvas = document.createElement("canvas");
-			canvas.width = video.videoWidth;
-			canvas.height = video.videoHeight;
-			canvas.getContext("2d").drawImage(video, 0, 0);
-			canvas.toBlob(
-				(blob) => {
-					if (!blob) {
-						captureFailed();
-						return;
-					}
-					setShot(
-						new File([blob], `id-scan-${seat}.jpg`, {
-							type: "image/jpeg",
-						}),
-					);
-					setStatus("done");
-				},
-				"image/jpeg",
-				0.85,
-			);
-		}, 3000);
-
-		return () => clearTimeout(id);
-	}, [status, seat]);
-
-	return (
-		<div
-			className="co-modal-overlay"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="co-scan-title"
-		>
-			<div className="co-scan-modal">
-				<p className="co-scan-title" id="co-scan-title">
-					Verify ID · Seat {seat}
-				</p>
-				<p className="co-scan-sub">
-					{typeLabel} ID · Hold your ID inside the frame
-				</p>
-
-				<div
-					className={
-						"co-scan-view" +
-						(status === "scanning" ? " scanning" : "")
-					}
-				>
-					<video
-						ref={videoRef}
-						className="co-scan-video"
-						autoPlay
-						playsInline
-						muted
-					/>
-					{(status === "ready" || status === "scanning") && (
-						<span className="co-scan-frame" />
-					)}
-					{status === "scanning" && <span className="co-scan-line" />}
-					{status === "starting" && (
-						<p className="co-scan-overlay-text">Starting camera…</p>
-					)}
-					{status === "error" && (
-						<p className="co-scan-overlay-text">{errorMsg}</p>
-					)}
-					{status === "done" && (
-						<div className="co-scan-overlay-text co-scan-done">
-							<IconCheckCircle />
-							<span>Scan complete</span>
-						</div>
-					)}
-				</div>
-
-				<p className="co-scan-demo">
-					Demo mode — this scan is simulated and doesn't check your
-					ID.
-				</p>
-
-				<div className="co-scan-actions">
-					{status !== "done" && (
-						<button
-							type="button"
-							className="co-scan-btn"
-							onClick={onClose}
-						>
-							Cancel
-						</button>
-					)}
-					{status === "ready" && (
-						<button
-							type="button"
-							className="co-scan-btn co-scan-btn--primary"
-							onClick={() => setStatus("scanning")}
-						>
-							Start scan
-						</button>
-					)}
-					{status === "scanning" && (
-						<button
-							type="button"
-							className="co-scan-btn co-scan-btn--primary"
-							disabled
-						>
-							Scanning…
-						</button>
-					)}
-					{status === "done" && (
-						<button
-							type="button"
-							className="co-scan-btn co-scan-btn--primary"
-							onClick={() => onVerified(shot)}
-							disabled={!shot}
-						>
-							Done
-						</button>
-					)}
-				</div>
 			</div>
 		</div>
 	);
@@ -643,6 +481,9 @@ function Checkout() {
 		user && showtimeId && seatIds?.length === seats.length,
 	);
 	const basePrice = showtime.price;
+	// Monday/Tuesday first screening: Taguig seniors get a free ticket and no booking fee.
+	// This is only a flag from the showtime list. The server decides the real price.
+	const seniorPromo = Boolean(showtime.seniorFreeTicket);
 
 	/* ---- state: contact ---- */
 	const [email, setEmail] = useState("");
@@ -653,13 +494,10 @@ function Checkout() {
 	const [ticketTypes, setTicketTypes] = useState(() =>
 		Object.fromEntries(seats.map((seat) => [seat, "regular"])),
 	);
-	const [idFiles, setIdFiles] = useState({}); // { A1: File }
+	const [idFiles, setIdFiles] = useState({}); // { A1: File } (uploaded or taken with the camera)
 	const [idErrors, setIdErrors] = useState({}); // { A1: "message" }
 	const [idHolders, setIdHolders] = useState({}); // { A1: { name, number } }
-	const [idVerified, setIdVerified] = useState({}); // { A1: true } (simulated scan only)
-	const [draggingSeat, setDraggingSeat] = useState(null); // seat whose upload box is being dragged over
-	const [scanSeat, setScanSeat] = useState(null); // seat whose scan pop-up is open
-	const fileInputRefs = useRef({});
+	const [taguigSeats, setTaguigSeats] = useState({}); // { A1: true } senior says they live in Taguig City
 
 	/* ---- state: food ---- */
 	const [food, setFood] = useState([]); // [{ id, icon, name, price, qty }]
@@ -673,6 +511,7 @@ function Checkout() {
 	const [submitError, setSubmitError] = useState(null); // { message, needsNewSeats }
 	const [paid, setPaid] = useState(false);
 	const [bookedId, setBookedId] = useState(null);
+	const [invoice, setInvoice] = useState(null); // Xendit { id, url } while waiting for payment
 	// Count down from the hold's real expiry (set by Seat Selection), not a fresh 10 minutes.
 	const [secondsLeft, setSecondsLeft] = useState(() =>
 		holdExpiresAt
@@ -744,37 +583,51 @@ function Checkout() {
 			? Math.round(basePrice * (1 - DISCOUNT_RATE))
 			: basePrice;
 
+	/** True when this seat is a Taguig senior ticket on the free-ticket screening. */
+	const isFreeSeat = (seat) =>
+		seniorPromo &&
+		ticketTypes[seat] === "senior" &&
+		Boolean(taguigSeats[seat]);
+
+	/** Price of one seat: free for a Taguig senior on the promo, otherwise by type. */
+	const priceForSeat = (seat) =>
+		isFreeSeat(seat) ? 0 : priceFor(ticketTypes[seat]);
+
 	const discountedSeats = seats.filter(
 		(s) => TICKET_TYPES[ticketTypes[s]].discounted,
 	);
 	const hasDiscountedTicket = discountedSeats.length > 0;
 
-	// Tickets grouped by type for the sidebar, e.g. [{ type: "regular", count: 2 }].
+	// Tickets grouped for the sidebar, e.g. [{ type: "regular", free: false, count: 2 }].
+	// Free Taguig senior tickets are their own group so they show ₱0 next to paid seniors.
 	const ticketSummary = useMemo(() => {
 		const groups = {};
 		seats.forEach((seat) => {
 			const type = ticketTypes[seat];
-			groups[type] = (groups[type] || 0) + 1;
+			const free =
+				seniorPromo && type === "senior" && Boolean(taguigSeats[seat]);
+			const key = free ? "senior-free" : type;
+			groups[key] = groups[key] || { type, free, count: 0 };
+			groups[key].count += 1;
 		});
-		return Object.entries(groups).map(([type, count]) => ({ type, count }));
-	}, [seats, ticketTypes]);
+		return Object.values(groups);
+	}, [seats, ticketTypes, taguigSeats, seniorPromo]);
 
 	const foodItems = food.filter((f) => f.qty > 0);
 	const foodTotal = foodItems.reduce((sum, f) => sum + f.price * f.qty, 0);
-	const ticketsTotal = seats.reduce(
-		(sum, s) => sum + priceFor(ticketTypes[s]),
-		0,
-	);
+	const ticketsTotal = seats.reduce((sum, s) => sum + priceForSeat(s), 0);
 	const fullPriceTotal = seats.length * basePrice;
 	const discountTotal = fullPriceTotal - ticketsTotal;
 	const subtotal = fullPriceTotal + foodTotal; // tickets at full price + food, before discounts
-	const bookingFee = seats.length * BOOKING_FEE_PER_TICKET; // not discounted
+	// Not discounted, but a free ticket has no booking fee.
+	const bookingFee =
+		seats.filter((s) => !isFreeSeat(s)).length * BOOKING_FEE_PER_TICKET;
 	const total = subtotal - discountTotal + bookingFee;
 
 	/* ---- validation ---- */
 	const emailValid = EMAIL_REGEX.test(email.trim());
 	// Every discounted seat needs its own ID photo, holder name and ID number.
-	// A camera scan counts too, because it saves its photo into idFiles.
+	// A photo taken with the camera counts too, because it is saved into idFiles.
 	const idOk = discountedSeats.every(
 		(seat) =>
 			Boolean(idFiles[seat]) &&
@@ -784,7 +637,7 @@ function Checkout() {
 	const canPay =
 		emailValid &&
 		idOk &&
-		Boolean(paymentMethod) &&
+		(Boolean(paymentMethod) || total === 0) &&
 		seats.length > 0 &&
 		canBook &&
 		!paid &&
@@ -797,12 +650,15 @@ function Checkout() {
 			seat,
 			typeLabel: TICKET_TYPES[type].label,
 			discounted: TICKET_TYPES[type].discounted,
-			price: priceFor(type),
+			free: isFreeSeat(seat),
+			price: priceForSeat(seat),
 			holderName: idHolders[seat]?.name?.trim(),
 		};
 	});
 	const paymentName =
-		PAYMENT_METHODS.find((m) => m.id === paymentMethod)?.name ?? "";
+		total === 0
+			? ""
+			: (PAYMENT_METHODS.find((m) => m.id === paymentMethod)?.name ?? "");
 
 	/* ---- handlers ---- */
 
@@ -818,7 +674,7 @@ function Checkout() {
 		setIdFiles(dropSeat(seat));
 		setIdErrors(dropSeat(seat));
 		setIdHolders(dropSeat(seat));
-		setIdVerified(dropSeat(seat));
+		setTaguigSeats(dropSeat(seat));
 	};
 
 	/** Changes a seat's ticket type. Going back to Regular removes its ID details. */
@@ -828,6 +684,10 @@ function Checkout() {
 		if (!TICKET_TYPES[type].discounted) clearSeatId(seat);
 	};
 
+	/** Ticks or unticks "I live in Taguig City" for a senior seat. */
+	const handleTaguig = (seat) => (e) =>
+		setTaguigSeats((prev) => ({ ...prev, [seat]: e.target.checked }));
+
 	/** Saves the ID holder's name or number for a seat. */
 	const handleHolderChange = (seat, field) => (e) => {
 		const value = e.target.value;
@@ -835,7 +695,6 @@ function Checkout() {
 			...prev,
 			[seat]: { name: "", number: "", ...prev[seat], [field]: value },
 		}));
-		setIdVerified(dropSeat(seat)); // details changed, so the demo scan no longer applies
 	};
 
 	/** Reloads the food menu after a failed load. */
@@ -857,7 +716,10 @@ function Checkout() {
 	const setSeatError = (seat, message) =>
 		setIdErrors((prev) => ({ ...prev, [seat]: message }));
 
-	/** Checks an uploaded ID photo (type and size) and saves it for a seat. */
+	/**
+	 * Checks an ID photo (type and size) and saves it for a seat.
+	 * Used for both uploaded files and photos taken with the camera.
+	 */
 	const handleFile = (seat, file) => {
 		if (!file) return;
 		if (!ID_FILE_PATTERN.test(file.name)) {
@@ -870,14 +732,12 @@ function Checkout() {
 		}
 		setSeatError(seat, "");
 		setIdFiles((prev) => ({ ...prev, [seat]: file }));
-		setIdVerified(dropSeat(seat)); // new file, so the demo scan no longer applies
 	};
 
-	/** Handles a file dropped on a seat's upload box. */
-	const handleDrop = (seat) => (e) => {
-		e.preventDefault();
-		setDraggingSeat(null);
-		handleFile(seat, e.dataTransfer.files?.[0]);
+	/** Removes a seat's saved ID photo (the name and number stay). */
+	const removeSeatPhoto = (seat) => {
+		setIdFiles(dropSeat(seat));
+		setSeatError(seat, "");
 	};
 
 	/** Opens the confirm pop-up (the real payment happens in handlePay). */
@@ -885,8 +745,11 @@ function Checkout() {
 		if (canPay) setConfirmOpen(true);
 	};
 
-	/** Sends the booking to the server. Called from the confirm pop-up. */
-	const handlePay = async () => {
+	/**
+	 * Sends the booking to the server. Called from the confirm pop-up, and again with
+	 * paymentRef (the Xendit invoice id) once that invoice is paid.
+	 */
+	const handlePay = async (paymentRef) => {
 		if (!canPay) return;
 		setSubmitting(true);
 		setSubmitError(null);
@@ -910,16 +773,29 @@ function Checkout() {
 				showtimeId,
 				seatIds,
 				ticketTypes: typesBySeatId,
-				paymentMethod,
+				// A ₱0 booking is always "free", even if a payment method was ticked.
+				paymentMethod: total === 0 ? "free" : paymentMethod,
+				contactEmail: email.trim(),
+				taguigSeatIds: seats
+					.filter(isFreeSeat)
+					.map((label) => seatIds[seats.indexOf(label)]),
 				snacks: foodItems.map((f) => ({
 					snackId: f.id,
 					quantity: f.qty,
 				})),
 				idImages,
+				paymentRef,
 			});
+			setInvoice(null);
 			setBookedId(booked.id);
 			setPaid(true); // shows the "Payment Successful" pop-up
 		} catch (error) {
+			setInvoice(null);
+			// Xendit: seats stay held; pay the invoice, then the effect below retries.
+			if (error.data?.code === BOOKING_ERRORS.PAYMENT_REQUIRED) {
+				setInvoice(error.data.invoice);
+				return;
+			}
 			setSubmitError({
 				message: error.message,
 				needsNewSeats: NEEDS_NEW_SEATS.includes(error.data?.code),
@@ -929,6 +805,36 @@ function Checkout() {
 			setConfirmOpen(false); // on an error, this shows the message in the sidebar
 		}
 	};
+
+	// Xendit: check the invoice every 3 s; once paid, send the booking again with its id.
+	useEffect(() => {
+		if (!invoice) return undefined;
+		const controller = new AbortController();
+		const id = setInterval(async () => {
+			try {
+				const status = await fetchInvoiceStatus(invoice.id, {
+					signal: controller.signal,
+				});
+				if (status === "PAID" || status === "SETTLED") {
+					clearInterval(id);
+					handlePay(invoice.id);
+				} else if (status === "EXPIRED") {
+					clearInterval(id);
+					setInvoice(null);
+					setSubmitError({
+						message: "The payment page expired. Please try again.",
+						needsNewSeats: false,
+					});
+				}
+			} catch {
+				// network blip or aborted: try again on the next tick
+			}
+		}, 3000);
+		return () => {
+			clearInterval(id);
+			controller.abort();
+		};
+	}, [invoice]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	return (
 		<div className="checkout-page">
@@ -1054,7 +960,6 @@ function Checkout() {
 									const discounted =
 										TICKET_TYPES[type].discounted;
 									const row = seat.charAt(0);
-									const idFile = idFiles[seat];
 									const holder = idHolders[seat] || {
 										name: "",
 										number: "",
@@ -1083,7 +988,16 @@ function Checkout() {
 																: "")
 														}
 													>
-														{discounted ? (
+														{isFreeSeat(seat) ? (
+															<>
+																<strong>
+																	FREE
+																</strong>{" "}
+																· Taguig senior
+																· ID checked at
+																the counter
+															</>
+														) : discounted ? (
 															<>
 																<strong>
 																	20% off
@@ -1204,106 +1118,56 @@ function Checkout() {
 														</div>
 													</div>
 
-													<input
-														ref={(el) =>
-															(fileInputRefs.current[
-																seat
-															] = el)
+													{seniorPromo &&
+														type === "senior" && (
+															<label className="co-taguig">
+																<input
+																	type="checkbox"
+																	checked={Boolean(
+																		taguigSeats[
+																			seat
+																		],
+																	)}
+																	onChange={handleTaguig(
+																		seat,
+																	)}
+																/>
+																<span>
+																	<strong>
+																		I live
+																		in
+																		Taguig
+																		City.
+																	</strong>{" "}
+																	Taguig
+																	seniors
+																	watch free
+																	(no booking
+																	fee) on this
+																	screening.
+																	Without this
+																	you get the
+																	regular 20%
+																	senior
+																	discount.
+																</span>
+															</label>
+														)}
+
+													{/* Upload File / Take Photo */}
+													<IdPhotoCard
+														seat={seat}
+														file={idFiles[seat]}
+														error={idErrors[seat]}
+														onFile={(f) =>
+															handleFile(seat, f)
 														}
-														type="file"
-														accept=".jpg,.jpeg,.png,.webp"
-														hidden
-														onChange={(e) =>
-															handleFile(
+														onRemove={() =>
+															removeSeatPhoto(
 																seat,
-																e.target
-																	.files?.[0],
 															)
 														}
 													/>
-													<button
-														type="button"
-														className={
-															"co-id-drop" +
-															(draggingSeat ===
-															seat
-																? " dragging"
-																: "") +
-															(idFile
-																? " uploaded"
-																: "")
-														}
-														onClick={() =>
-															fileInputRefs.current[
-																seat
-															]?.click()
-														}
-														onDragOver={(e) => {
-															e.preventDefault();
-															setDraggingSeat(
-																seat,
-															);
-														}}
-														onDragLeave={() =>
-															setDraggingSeat(
-																null,
-															)
-														}
-														onDrop={handleDrop(
-															seat,
-														)}
-													>
-														<IconUpload size={24} />
-														<span className="co-id-drop-title">
-															{idFile
-																? `✓ ${idFile.name}`
-																: "Click to upload or drag & drop"}
-														</span>
-														<span className="co-id-drop-desc">
-															JPG, PNG or WebP ·
-															max 5 MB
-														</span>
-													</button>
-													{idErrors[seat] && (
-														<p className="co-error">
-															{idErrors[seat]}
-														</p>
-													)}
-
-													<div className="co-id-actions">
-														<button
-															type="button"
-															className={
-																"co-scan-open" +
-																(idVerified[
-																	seat
-																]
-																	? " done"
-																	: "")
-															}
-															onClick={() =>
-																setScanSeat(
-																	seat,
-																)
-															}
-															title={
-																idVerified[seat]
-																	? "Click to scan again"
-																	: undefined
-															}
-														>
-															<IconCamera />{" "}
-															{idVerified[seat]
-																? "✓ ID scanned (demo)"
-																: "Scan ID with camera"}
-														</button>
-														{!idVerified[seat] && (
-															<span className="co-id-optional">
-																Or upload a
-																photo above
-															</span>
-														)}
-													</div>
 												</div>
 											)}
 										</div>
@@ -1322,6 +1186,8 @@ function Checkout() {
 											match the ticket holder, the
 											difference is payable at the
 											counter.
+											{seats.some(isFreeSeat) &&
+												" Free tickets need a valid Senior Citizen ID with a Taguig City address."}
 										</span>
 									</div>
 								)}
@@ -1517,21 +1383,29 @@ function Checkout() {
 
 							<div className="co-summary-section">
 								<p className="co-eyebrow">Tickets</p>
-								{ticketSummary.map(({ type, count }) => {
+								{ticketSummary.map(({ type, free, count }) => {
 									const t = TICKET_TYPES[type];
+									const unitPrice = free ? 0 : priceFor(type);
 									return (
-										<div className="co-line" key={type}>
+										<div
+											className="co-line"
+											key={free ? "senior-free" : type}
+										>
 											<div>
 												<p className="co-line-name">
 													{t.label} ×{count}
 													{t.discounted && (
 														<span className="co-discount-badge">
-															−20%
+															{free
+																? "FREE"
+																: "−20%"}
 														</span>
 													)}
 												</p>
 												<p className="co-line-sub">
-													{peso(priceFor(type))} each
+													{peso(unitPrice)} each
+													{free &&
+														" · Taguig senior, no booking fee"}
 												</p>
 											</div>
 											<p className="co-line-price">
@@ -1542,7 +1416,7 @@ function Checkout() {
 														)}
 													</span>
 												)}
-												{peso(priceFor(type) * count)}
+												{peso(unitPrice * count)}
 											</p>
 										</div>
 									);
@@ -1674,27 +1548,6 @@ function Checkout() {
 
 			<Footer />
 
-			{/* ============ ID SCAN (DEMO) POP-UP ============ */}
-			{scanSeat && (
-				<IdScanModal
-					seat={scanSeat}
-					typeLabel={
-						TICKET_TYPES[ticketTypes[scanSeat]]?.label ?? "Discount"
-					}
-					onClose={() => setScanSeat(null)}
-					onVerified={(photo) => {
-						// The scan's photo counts as this seat's ID image, same as an upload.
-						setIdFiles((prev) => ({ ...prev, [scanSeat]: photo }));
-						setSeatError(scanSeat, "");
-						setIdVerified((prev) => ({
-							...prev,
-							[scanSeat]: true,
-						}));
-						setScanSeat(null);
-					}}
-				/>
-			)}
-
 			{/* ============ CONFIRM BOOKING POP-UP ============ */}
 			{confirmOpen && !paid && (
 				<ConfirmModal
@@ -1712,7 +1565,15 @@ function Checkout() {
 					secondsLeft={secondsLeft}
 					submitting={submitting}
 					onEdit={() => setConfirmOpen(false)}
-					onConfirm={handlePay}
+					onConfirm={() => handlePay()}
+				/>
+			)}
+
+			{/* ============ WAITING FOR XENDIT PAYMENT ============ */}
+			{invoice && !paid && (
+				<AwaitingPaymentModal
+					invoiceUrl={invoice.url}
+					onCancel={() => setInvoice(null)}
 				/>
 			)}
 

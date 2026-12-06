@@ -6,6 +6,7 @@ import Footer from "../../components/Footer.jsx";
 import heroBg from "../../assets/images/hero-bg.png";
 import { request } from "../../api/movies.js";
 import { saveUser } from "../../api/session.js";
+import { saveToken } from "../../api/authToken.js";
 import "../../styles/AdminLogin.css";
 
 const IconMail = (props) => (
@@ -45,15 +46,6 @@ const IconChevronDown = (props) => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
     <path d="m6 9 6 6 6-6" />
-  </svg>
-);
-
-const IconGoogle = (props) => (
-  <svg width="18" height="18" viewBox="0 0 24 24" {...props}>
-    <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.87c2.27-2.09 3.58-5.17 3.58-8.82Z" />
-    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.87-3.01c-1.08.72-2.46 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.11A12 12 0 0 0 12 24Z" />
-    <path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.89 12c0-.79.14-1.56.38-2.28V6.61H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.39l4-3.11Z" />
-    <path fill="#EA4335" d="M12 4.76c1.77 0 3.35.61 4.6 1.8l3.43-3.43C17.94 1.19 15.23 0 12 0 7.31 0 3.26 2.69 1.27 6.61l4 3.11C6.22 6.87 8.87 4.76 12 4.76Z" />
   </svg>
 );
 
@@ -147,7 +139,7 @@ function AdminLogin() {
     setSubmitting(true);
     try {
       // POST /api/auth/login -> { user: { userId, username, name, email, role, branchId } }
-      const { user } = await request("/api/auth/login", {
+      const { user, token } = await request("/api/auth/login", {
         method: "POST",
         body: { email: email.trim(), password },
       });
@@ -170,6 +162,7 @@ function AdminLogin() {
       }
 
       saveUser(user);
+      saveToken(token);
       const name = BRANCHES.find((b) => b.id === branchId).name;
       setStatus({ type: "success", message: `Login successful! Redirecting to the ${name} dashboard...` });
       navigate(afterLogin);
@@ -284,19 +277,13 @@ function AdminLogin() {
                   />
                   Remember Me
                 </label>
-                <a href="/forgot-password" className="admin-forgot-link">Forgot password?</a>
+                {/* <a href="/forgot-password" className="admin-forgot-link">Forgot password?</a> */}
               </div>
 
               {status && <p className={"admin-status-message " + status.type}>{status.message}</p>}
 
               <button type="submit" className="admin-btn-submit" disabled={submitting}>
                 {submitting ? "Signing in…" : "Login"}
-              </button>
-
-              <div className="admin-divider">or continue with</div>
-
-              <button type="button" className="admin-btn-google">
-                <IconGoogle /> Continue with Google
               </button>
             </form>
           </div>

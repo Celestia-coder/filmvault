@@ -14,6 +14,7 @@ const seatHoldRoutes = require("./routes/seatHoldRoutes");
 const customerBookingRoutes = require("./routes/customerBookingRoutes");
 const snackRoutes = require("./routes/snackRoutes");
 const uploadRoutes = require("./routes/upload");
+const paymentRoutes = require("./routes/paymentRoutes");
 
 const app = express();
 
@@ -22,6 +23,11 @@ app.use(cors());
 
 // Read JSON request bodies (req.body)
 app.use(express.json());
+
+app.use(require("./middleware/authenticate"));
+
+// temporary test route; delete it once emails work
+app.get("/api/auth/me", (req, res) => res.json({ auth: req.auth ?? null }));
 
 // Health check
 app.get("/", (req, res) => {
@@ -59,6 +65,9 @@ app.use("/api", snackRoutes);
 // Image uploads to Cloudinary: POST /api/upload/poster and /api/upload/profile.
 // ID photos are not uploaded here; they go through POST /api/bookings.
 app.use("/api/upload", uploadRoutes);
+
+// Payments: Xendit invoice status (Checkout polls it)
+app.use("/api", paymentRoutes);
 
 const PORT = process.env.PORT || 5000;
 

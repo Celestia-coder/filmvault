@@ -1,7 +1,7 @@
 // Admin movie management. Route: /admin/movies
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { clearUser } from "../../api/session.js";
 import { getToken } from "../../api/authToken.js";
 import { getAdminSession } from "../../api/admin.js";
@@ -455,6 +455,7 @@ function toggleGenre(list, genre) {
 function MovieManagement() {
 	// Movies are shared, but only the branch that added one can edit/delete it.
 	const adminBranchId = getAdminSession()?.branchId ?? null;
+	const navigate = useNavigate();
 	const [movies, setMovies] = useState([]);
 	const [loadError, setLoadError] = useState("");
 	const [search, setSearch] = useState("");
@@ -751,6 +752,18 @@ function MovieManagement() {
 
 			await fetchMovies(); // reload so the list matches the database
 			closeForm();
+
+			// A new Now Showing movie can't be booked without a showtime, so go
+			// straight to Schedule Management with Add Showtime open for it.
+			if (
+				formMode === "add" &&
+				payload.status === "now-showing" &&
+				data.movie?.movieId
+			) {
+				navigate("/admin/schedule", {
+					state: { addShowtimeForMovieId: data.movie.movieId },
+				});
+			}
 		} catch (err) {
 			console.error("handleFormSubmit error:", err);
 			showNotice(

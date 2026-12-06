@@ -5,7 +5,7 @@
 // admin pick) cinemas that belong to that branch.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { clearUser } from "../../api/session.js";
 import { getToken } from "../../api/authToken.js";
 import { getAdminSession } from "../../api/admin.js";
@@ -430,6 +430,7 @@ function ScheduleManagement() {
 	const [dateFilter, setDateFilter] = useState("");
 
 	const [isAddOpen, setIsAddOpen] = useState(false);
+	const [fromNewMovie, setFromNewMovie] = useState(false); // opened right after adding a movie
 	const [addForm, setAddForm] = useState({
 		movieId: null,
 		datetime: "",
@@ -480,6 +481,34 @@ function ScheduleManagement() {
 		};
 	}, []);
 
+	// Movie Management sends us here after a new Now Showing movie is saved:
+	// open Add Showtime with that movie already selected.
+	const location = useLocation();
+	const navigate = useNavigate();
+	const newMovieId = Number(location.state?.addShowtimeForMovieId) || null;
+
+	useEffect(() => {
+		if (!newMovieId || isLoading) return;
+		navigate(location.pathname, { replace: true, state: null }); // so a refresh doesn't reopen it
+		const movie = findMovie(movies, newMovieId);
+		if (!movie || isEnded(movie)) return;
+		setFormError("");
+		setAddForm({
+			movieId: movie.movie_id,
+			datetime: "",
+			cinemaId: defaultCinemaId,
+		});
+		setFromNewMovie(true);
+		setIsAddOpen(true);
+	}, [
+		newMovieId,
+		isLoading,
+		movies,
+		defaultCinemaId,
+		navigate,
+		location.pathname,
+	]);
+
 	async function reloadShowtimes() {
 		const data = await apiRequest("/showtimes");
 		setSchedule(data.showtimes.map(mapShowtime));
@@ -506,6 +535,7 @@ function ScheduleManagement() {
 
 	const openAddModal = () => {
 		setFormError("");
+		setFromNewMovie(false);
 		setAddForm({
 			movieId: addMovieOptions[0]?.value ?? null,
 			datetime: "",
@@ -848,7 +878,9 @@ function ScheduleManagement() {
 						<form className="modal-card" onSubmit={handleAddSubmit}>
 							<h2 id="add-showtime-title">Add showtime</h2>
 							<p className="modal-subtitle">
-								Fill in details for the new schedule entry.
+								{fromNewMovie
+									? "Movie added. Pick its first showtime so customers can book it."
+									: "Fill in details for the new schedule entry."}
 							</p>
 
 							<div className="modal-field">

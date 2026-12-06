@@ -786,6 +786,7 @@
 		transform 0.2s ease;
 }
 
+/* Main action: red (Yes / OK) */
 .delete-modal-btn--yes,
 .delete-modal-btn--ok {
 	background-color: var(--color-red);
@@ -801,6 +802,7 @@
 	transform: translateY(-1px);
 }
 
+/* Secondary action: grey (No) */
 .delete-modal-btn--no {
 	background-color: rgba(255, 255, 255, 0.04);
 	border-color: rgba(255, 255, 255, 0.14);

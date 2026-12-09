@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
+import LogoutConfirm from "../../components/LogoutConfirm";
 import { fetchProfile, saveProfile } from "../../api/auth.js";
 import { clearUser, getUser, saveUser } from "../../api/session.js";
 import {
@@ -196,6 +197,7 @@ function ProfileView({ initialProfile }) {
 	const [errors, setErrors] = useState({});
 	const [editing, setEditing] = useState(false);
 	const [notice, setNotice] = useState(""); // success message shown after saving
+	const [confirmingLogout, setConfirmingLogout] = useState(false); // "Log out?" popup
 
 	// Picked-but-not-saved profile picture: { file, preview }
 	const [avatarDraft, setAvatarDraft] = useState(null);
@@ -471,7 +473,9 @@ function ProfileView({ initialProfile }) {
 										key="logout"
 										type="button"
 										className="profile-btn profile-btn--outline"
-										onClick={handleLogout}
+										onClick={() =>
+											setConfirmingLogout(true)
+										}
 									>
 										<LogOut size={18} aria-hidden="true" />{" "}
 										Log Out
@@ -689,6 +693,11 @@ function ProfileView({ initialProfile }) {
 				</form>
 			</main>
 			<Footer />
+			<LogoutConfirm
+				open={confirmingLogout}
+				onConfirm={handleLogout}
+				onCancel={() => setConfirmingLogout(false)}
+			/>
 		</>
 	);
 }

@@ -1,14 +1,14 @@
 // Admin movie management. Route: /admin/movies
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { clearUser } from "../../api/session.js";
+import { useNavigate } from "react-router";
 import { getToken } from "../../api/authToken.js";
 import { getAdminSession } from "../../api/admin.js";
 import { getYouTubeEmbedUrl } from "../../utils/youtube.js";
 import "../../styles/MovieManagement.css";
 
 import AdminSidebar from "../../components/AdminSidebar";
+import AdminLogoutLink from "../../components/AdminLogoutLink";
 
 import navMovie from "../../assets/images/dashboard/nav-movie.svg";
 
@@ -824,9 +824,7 @@ function MovieManagement() {
 							Movie <em>Management</em>
 						</span>
 					</h1>
-					<Link to="/" className="admin-logout" onClick={clearUser}>
-						Log Out
-					</Link>
+					<AdminLogoutLink />
 				</header>
 
 				{loadError && <p className="movie-empty">{loadError}</p>}

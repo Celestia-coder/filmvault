@@ -63,6 +63,21 @@
 	white-space: nowrap;
 }
 
+.adm-notice {
+	margin: 16px 0 0;
+	padding: 12px 16px;
+	font-size: 0.9rem;
+	color: #b7f0c3;
+	background: rgba(31, 157, 58, 0.15);
+	border: 1px solid rgba(31, 157, 58, 0.5);
+	border-radius: 8px;
+}
+
+/* Wins over any other .adm-notice rule (e.g. in AdminLive.css) whatever the load order. */
+.admin-main .adm-notice {
+	margin: 16px 0 0;
+}
+
 /* ---------- Intro + Movie/Date filters ---------- */
 
 .bookings-intro {
@@ -151,6 +166,7 @@
 	border: 1px solid rgba(255, 255, 255, 0.12);
 	border-radius: 12px;
 	background-color: rgba(255, 255, 255, 0.02);
+	overflow: hidden; /* the table below runs edge to edge; this keeps it inside the rounded corners */
 }
 
 .bookings-toolbar {
@@ -317,11 +333,27 @@
 	font-size: 14px;
 }
 
+/* The grey table fills the darker panel from the left edge to the right edge
+   and down to its bottom edge (negative margins cancel the panel's 18px padding;
+   the panel's overflow:hidden rounds the bottom corners). */
 .bookings-table-wrap {
-	margin-top: 14px;
+	margin: 14px -18px -18px;
 	overflow-x: auto;
-	border: 1px solid rgba(255, 255, 255, 0.12);
-	border-radius: 10px;
+	border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Keep the text off the very edge of the panel. Table layout only: the card
+   layout below has its own spacing. */
+@media (min-width: 1261px) {
+	.bookings-table th:first-child,
+	.bookings-table td:first-child {
+		padding-left: 20px;
+	}
+
+	.bookings-table th:last-child,
+	.bookings-table td:last-child {
+		padding-right: 20px;
+	}
 }
 
 .bookings-table {
@@ -647,17 +679,27 @@
 }
 
 /* ---------- Responsive ---------- */
-
-/* Smaller laptops (e.g. 1280px): squeeze the two widest columns further
-   so the table still fits without scrolling sideways. */
-@media (max-width: 1320px) {
+@media (max-width: 1640px) {
 	.bookings-table th,
 	.bookings-table td {
 		padding: 12px 8px;
 	}
 
+	.bookings-table td {
+		white-space: normal;
+	}
+
+	.bookings-table td.booking-reference,
+	.bookings-table td[data-label="Amount"],
+	.bookings-table td[data-label="Status"],
+	.bookings-table td[data-label="Details"] {
+		white-space: nowrap;
+	}
+
+	/* Long emails are cut with "..." (the full address is in the detail view). */
 	.booking-customer .booking-secondary {
 		max-width: 130px;
+		white-space: nowrap;
 	}
 
 	/* The initials circle is decoration; the name beside it carries the info. */
@@ -666,12 +708,9 @@
 	}
 }
 
-/* Below ~1260px the eight columns no longer fit (with room for a desktop
-   scrollbar), so the table turns into one card per booking; each cell
-   labels itself from its `data-label`. Cards sit two per row on tablets,
-   one per row on phones (below). */
 @media (max-width: 1260px) {
 	.bookings-table-wrap {
+		margin: 14px 0 0;
 		border: none;
 		overflow-x: visible;
 	}

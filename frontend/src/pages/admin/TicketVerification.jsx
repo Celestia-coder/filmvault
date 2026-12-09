@@ -7,7 +7,6 @@
 // verdict is shown on this page.
 
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
 import { Camera, FileText, ScanQrCode, Upload, X } from "lucide-react";
 import "../../styles/Dashboard.css";
 import "../../styles/AdminLive.css";
@@ -15,10 +14,10 @@ import "../../styles/Ticket.css";
 import "../../styles/TicketVerification.css";
 
 import AdminSidebar from "../../components/AdminSidebar.jsx";
+import AdminLogoutLink from "../../components/AdminLogoutLink";
 import QrScanner from "../../components/QrScanner.jsx";
 import VerifyResult from "../../components/VerifyResult.jsx";
 import navVerify from "../../assets/images/dashboard/nav-verify.svg";
-import { clearUser } from "../../api/session.js";
 import { verifyTicket } from "../../api/bookings.js";
 import {
 	QrError,
@@ -190,9 +189,7 @@ export default function TicketVerification() {
 							Ticket <em>Verification</em>
 						</span>
 					</h1>
-					<Link to="/" className="admin-logout" onClick={clearUser}>
-						Log Out
-					</Link>
+					<AdminLogoutLink />
 				</header>
 
 				<div className="tv-body">

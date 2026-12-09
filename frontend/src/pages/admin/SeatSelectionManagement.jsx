@@ -13,12 +13,13 @@
 // grouped by movie, and a search that works across all dates.
 
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Navigate } from "react-router";
 import "../../styles/SeatSelectionManagement.css";
 import "../../styles/AdminLive.css";
 import "../../styles/ShowtimePicker.css";
 
 import AdminSidebar from "../../components/AdminSidebar.jsx";
+import AdminLogoutLink from "../../components/AdminLogoutLink";
 import ShowtimePicker from "../../components/ShowtimePicker.jsx";
 
 import iconSeat from "../../assets/images/seatSelection/icon-seat.svg";
@@ -26,7 +27,6 @@ import iconAvailable from "../../assets/images/seatSelection/icon-available.svg"
 import iconBooked from "../../assets/images/seatSelection/icon-booked.svg";
 import iconMoney from "../../assets/images/seatSelection/icon-money.svg";
 
-import { clearUser } from "../../api/session.js";
 import { formatDate, formatTime } from "../../api/movies.js";
 import {
 	getAdminSession,
@@ -144,9 +144,7 @@ function PageFrame({ children, overlay }) {
 							Seat Selection <em>Management</em>
 						</span>
 					</h1>
-					<Link to="/" className="admin-logout" onClick={clearUser}>
-						Log Out
-					</Link>
+					<AdminLogoutLink />
 				</header>
 
 				{children}

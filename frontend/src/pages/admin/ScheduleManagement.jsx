@@ -5,13 +5,13 @@
 // admin pick) cinemas that belong to that branch.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router";
-import { clearUser } from "../../api/session.js";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { getToken } from "../../api/authToken.js";
 import { getAdminSession } from "../../api/admin.js";
 import "../../styles/ScheduleManagement.css";
 
 import AdminSidebar from "../../components/AdminSidebar";
+import AdminLogoutLink from "../../components/AdminLogoutLink";
 
 import navSchedule from "../../assets/images/dashboard/nav-schedule.svg";
 
@@ -428,7 +428,7 @@ function ScheduleManagement() {
 	const [formError, setFormError] = useState("");
 
 	const [searchQuery, setSearchQuery] = useState("");
-	const [movieFilter, setMovieFilter] = useState("all");
+	const [cinemaFilter, setCinemaFilter] = useState("all");
 	const [dateFilter, setDateFilter] = useState("");
 
 	const [isAddOpen, setIsAddOpen] = useState(false);
@@ -530,9 +530,12 @@ function ScheduleManagement() {
 		() => movieOptions.filter((option) => !option.ended),
 		[movieOptions],
 	);
-	const movieFilterOptions = useMemo(
-		() => [{ value: "all", label: "All Movies" }, ...movieOptions],
-		[movieOptions],
+	// The filter is by cinema (of this admin's branch), not by movie, so it
+	// stays short no matter how many movies are added later. Searching by
+	// title still covers finding a specific movie.
+	const cinemaFilterOptions = useMemo(
+		() => [{ value: "all", label: "All Cinemas" }, ...BRANCH_CINEMAS],
+		[BRANCH_CINEMAS],
 	);
 
 	const openAddModal = () => {
@@ -639,20 +642,22 @@ function ScheduleManagement() {
 		const inBranch =
 			row.branchId === adminBranchId &&
 			BRANCH_CINEMAS.some((cinema) => cinema.value === row.cinemaId);
-		const matchesMovie =
-			movieFilter === "all" || row.movieId === movieFilter;
+		const matchesCinema =
+			cinemaFilter === "all" || row.cinemaId === cinemaFilter;
 		const matchesDate = !dateFilter || row.datetime.startsWith(dateFilter);
 		const title = findMovie(movies, row.movieId)?.title ?? "";
 		const matchesSearch =
 			!searchTerm || title.toLowerCase().includes(searchTerm);
-		return inBranch && matchesMovie && matchesDate && matchesSearch;
+		return inBranch && matchesCinema && matchesDate && matchesSearch;
 	});
 
 	const filterSummaryParts = [];
 	if (searchTerm) filterSummaryParts.push(`"${searchQuery.trim()}"`);
-	if (movieFilter !== "all") {
-		const filterMovie = findMovie(movies, movieFilter);
-		if (filterMovie) filterSummaryParts.push(filterMovie.title);
+	if (cinemaFilter !== "all") {
+		const filterCinema = BRANCH_CINEMAS.find(
+			(cinema) => cinema.value === cinemaFilter,
+		);
+		if (filterCinema) filterSummaryParts.push(filterCinema.label);
 	}
 	if (dateFilter) filterSummaryParts.push(formatDateOnly(dateFilter));
 	const filterSummary = filterSummaryParts.length
@@ -673,9 +678,7 @@ function ScheduleManagement() {
 							Schedule <em>Management</em>
 						</span>
 					</h1>
-					<Link to="/" className="admin-logout" onClick={clearUser}>
-						Log Out
-					</Link>
+					<AdminLogoutLink />
 				</header>
 
 				{loadError && (
@@ -702,12 +705,12 @@ function ScheduleManagement() {
 					</div>
 
 					<div className="filter-field">
-						<span>Movie</span>
+						<span>Cinema</span>
 						<Dropdown
-							options={movieFilterOptions}
-							value={movieFilter}
-							onChange={setMovieFilter}
-							ariaLabel="Filter by movie"
+							options={cinemaFilterOptions}
+							value={cinemaFilter}
+							onChange={setCinemaFilter}
+							ariaLabel="Filter by cinema"
 						/>
 					</div>
 
@@ -741,7 +744,7 @@ function ScheduleManagement() {
 							className="schedule-filter-clear"
 							onClick={() => {
 								setSearchQuery("");
-								setMovieFilter("all");
+								setCinemaFilter("all");
 								setDateFilter("");
 							}}
 						>

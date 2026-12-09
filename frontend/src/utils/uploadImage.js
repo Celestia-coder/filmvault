@@ -2,7 +2,9 @@
 // Profile photo helpers: check a picked file in the browser, then upload it.
 // The backend (POST /api/upload/profile) stores it on Cloudinary and returns the URL.
 
-const API_URL = "http://localhost:5000";
+// Same address the rest of the app uses (set as VITE_API_URL on the host).
+// Falls back to the local backend when it is not set, so local runs still work.
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
 
 // Must match profileUpload on the backend (middleware/upload.js).
 export const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];

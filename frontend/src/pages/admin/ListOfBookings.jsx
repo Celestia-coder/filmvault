@@ -12,15 +12,15 @@
 // one response. Pagination runs over the filtered result.
 
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Navigate } from "react-router";
 import "../../styles/ListOfBookings.css";
 import "../../styles/AdminLive.css";
 
 import AdminSidebar from "../../components/AdminSidebar.jsx";
+import AdminLogoutLink from "../../components/AdminLogoutLink";
 import Dropdown from "../../components/Dropdown.jsx";
 import navBookings from "../../assets/images/dashboard/nav-bookings.svg";
 
-import { clearUser } from "../../api/session.js";
 import { formatDate } from "../../api/movies.js";
 import {
 	getAdminSession,
@@ -626,9 +626,7 @@ function ListOfBookings({ branchId }) {
 							List of <em>Bookings</em>
 						</span>
 					</h1>
-					<Link to="/" className="admin-logout" onClick={clearUser}>
-						Log Out
-					</Link>
+					<AdminLogoutLink />
 				</header>
 
 				<section className="bookings-intro">

@@ -191,7 +191,7 @@ function Movies() {
 
 			<Navbar />
 
-			{content}
+			<main className="movies-main">{content}</main>
 
 			<Footer />
 		</div>

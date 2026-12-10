@@ -407,6 +407,42 @@
 	.admin-login-card {
 		max-width: 100%;
 	}
+
+	/* Column layout: don't let the 420px flex-basis act as a height */
+	.admin-login-intro,
+	.admin-login-card {
+		flex: none;
+		width: 100%;
+	}
+
+	.admin-login-heading {
+		width: 100%;
+		max-width: none;
+	}
+
+	.admin-login-subtext {
+		max-width: none;
+	}
+}
+
+@media (max-width: 768px) {
+	.admin-login-hero {
+		padding-bottom: 32px;
+	}
+
+	/* The navbar is in-flow on phones and brings its own spacing */
+	.admin-login-layout {
+		padding: 24px 20px 0;
+		gap: 40px;
+	}
+
+	.admin-login-intro {
+		padding-top: 0;
+	}
+
+	.admin-login-heading {
+		font-size: 2.2rem;
+	}
 }
 
 @media (max-width: 520px) {

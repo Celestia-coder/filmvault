@@ -59,7 +59,9 @@
 	text-decoration: none;
 	text-transform: uppercase;
 	letter-spacing: 0.02em;
-	transition: color 0.2s ease, border-color 0.2s ease;
+	transition:
+		color 0.2s ease,
+		border-color 0.2s ease;
 }
 
 .policy-tab:hover {
@@ -122,7 +124,9 @@
 	font-size: 14px;
 	line-height: 1.4;
 	text-decoration: none;
-	transition: color 0.2s ease, background-color 0.2s ease;
+	transition:
+		color 0.2s ease,
+		background-color 0.2s ease;
 }
 
 .policy-toc a:hover {
@@ -236,9 +240,17 @@
 	}
 }
 
+/* Phones + small tablets: the navbar is in-flow here and brings its own spacing
+   (the header already has 24px of its own), and the footer brings its own top margin */
+@media (max-width: 768px) {
+	.policy-page {
+		padding: 0 24px 16px;
+	}
+}
+
 @media (max-width: 600px) {
 	.policy-page {
-		padding: 112px 16px 56px;
+		padding: 0 24px 16px;
 	}
 
 	.policy-tabs {

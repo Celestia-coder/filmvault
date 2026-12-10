@@ -297,6 +297,19 @@
 }
 
 /* ---- Responsive ---- */
+/* Phones + small tablets: the navbar is in-flow here and brings its own spacing,
+   and the footer brings its own top margin, so only small gaps are needed */
+@media (max-width: 768px) {
+	.tickets-page {
+		min-height: auto;
+		padding: 24px 16px 16px;
+	}
+
+	.tickets-header {
+		margin-bottom: 24px;
+	}
+}
+
 @media (max-width: 640px) {
 	.tickets-tab {
 		font-size: 0.8rem;
@@ -324,6 +337,11 @@
 		border-top: 1px solid var(--fv-card-border);
 		padding-top: 8px;
 		gap: 4px 12px;
+	}
+
+	/* Download Ticket sits on the right (same side as "View ticket"), as on desktop */
+	.booking-meta > .ticket-download-btn {
+		margin-left: auto;
 	}
 }
 

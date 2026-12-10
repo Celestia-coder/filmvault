@@ -11,18 +11,25 @@ import "../../styles/Home.css";
 function Home() {
 	return (
 		<div className="home-page">
-			<div
-				className="hero-bg"
-				style={{ backgroundImage: `url(${heroBg})` }}
-			></div>
-
 			<section className="hero">
+				<div
+					className="hero-bg"
+					style={{ backgroundImage: `url(${heroBg})` }}
+				></div>
+
 				<Navbar />
 
 				<div className="hero-content">
 					<img src={logo} alt="FilmVault" className="hero-logo" />
 					<h1>Your Gateway to the Big Screen</h1>
-					<p>
+					{/* Short text on phones, full text on tablet/laptop (see Home.css) */}
+					<p className="hero-desc hero-desc--short">
+						Browse the latest movies, check showtimes, pick your
+						seats in real time, and book your tickets in just a few
+						clicks. No long lines, just great movies.
+					</p>
+
+					<p className="hero-desc hero-desc--full">
 						FilmVault is a modern and convenient movie ticketing
 						system designed to make booking cinema tickets fast,
 						easy, and hassle-free. Browse the latest movies, check

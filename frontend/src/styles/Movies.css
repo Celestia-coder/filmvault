@@ -229,6 +229,14 @@
 	overflow-wrap: anywhere;
 }
 
+/* Phones + small tablets: the navbar is in-flow here and brings its own spacing,
+   so the first section no longer needs the big offset to clear a pinned navbar */
+@media (max-width: 768px) {
+	.movies-section:first-of-type {
+		padding-top: 24px;
+	}
+}
+
 /* Mobile */
 @media (max-width: 600px) {
 	.movies-section {
@@ -236,7 +244,7 @@
 	}
 
 	.movies-section:first-of-type {
-		padding-top: 130px;
+		padding-top: 24px;
 	}
 
 	.section-title {

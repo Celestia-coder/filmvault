@@ -10,7 +10,7 @@
 	top: 0;
 	left: 0;
 	width: 100%;
-	height: 100vh; 
+	height: 100%;
 	background-size: cover;
 	background-position: center;
 	z-index: 0;
@@ -31,13 +31,15 @@
 .hero {
 	position: relative;
 	z-index: 2;
-	min-height: 100vh; 
+	min-height: 100vh;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 }
 
 .hero-content {
+	position: relative;
+	z-index: 1;
 	max-width: 1200px;
 	text-align: center;
 	padding: 0 24px;
@@ -98,9 +100,67 @@
 	background-color: rgba(238, 17, 43, 0.194);
 }
 
+/* Short description is phone-only */
+.hero-desc--short {
+	display: none;
+}
+
 /* iPad (portrait + landscape): larger hero text */
 @media (min-width: 769px) and (max-width: 1400px) {
 	.hero-content p {
 		font-size: 1.2rem;
+	}
+}
+
+/* Phones (iPhone 16 Pro Max = 440px wide and smaller) */
+@media (max-width: 768px) {
+	.hero-desc--full {
+		display: none;
+	}
+
+	.hero-desc--short {
+		display: block;
+	}
+
+	/* Hero is only as tall as its content (the background follows it) */
+	.hero {
+		min-height: auto;
+	}
+
+	/* Navbar is two rows on phones (~115px tall), so start the content below it */
+	.hero-content {
+		margin: 24px 0 48px;
+		padding: 0 20px;
+	}
+
+	.hero-logo {
+		height: auto;
+		width: 60%;
+		max-width: 220px;
+		margin: 0 0 16px;
+	}
+
+	.hero-content h1 {
+		font-size: 1.6rem;
+		margin-bottom: 12px;
+	}
+
+	.hero-content p {
+		font-size: 0.9rem;
+		line-height: 1.6;
+		margin-bottom: 28px;
+	}
+
+	.hero-buttons {
+		gap: 12px;
+	}
+
+	.btn-primary,
+	.btn-secondary {
+		flex: 1;
+		max-width: 160px;
+		padding: 14px 0;
+		font-size: 14px;
+		text-align: center;
 	}
 }

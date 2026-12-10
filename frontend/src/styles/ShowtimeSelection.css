@@ -101,7 +101,7 @@
 .step-card {
 	background: var(--showtime-card-bg);
 	border: 1px solid var(--showtime-border);
-	border-radius: 12px; 
+	border-radius: 12px;
 	padding: 24px;
 }
 
@@ -608,31 +608,100 @@
 		position: static;
 	}
 
+	/* Heading on the left, Back button stays on the right */
+	.showtime-heading-block {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.btn-back-top {
+		flex-shrink: 0;
+	}
+}
+
+/* Phones + small tablets: the navbar is in-flow here and brings its own spacing,
+   and the footer brings its own top margin, so only small gaps are needed */
+@media (max-width: 768px) {
+	.showtime-hero {
+		min-height: auto;
+		padding-bottom: 0;
+	}
+
 	.showtime-page-header {
-		flex-direction: column;
+		padding: 24px 20px 0;
+		gap: 16px;
+	}
+
+	.showtime-layout {
+		padding: 20px 20px 16px;
+	}
+
+	.showtime-main {
+		gap: 16px;
 	}
 }
 
 @media (max-width: 560px) {
+	/* Roomier date cards: at least 58px wide, wrapping onto a new row instead of
+	   squeezing seven into one line */
 	.calendar-strip {
-		gap: 6px;
+		grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+		gap: 8px;
 	}
 
 	.calendar-day {
-		padding: 8px 2px;
+		padding: 12px 8px;
 	}
 
 	.calendar-day-number {
-		font-size: 15px;
+		font-size: 16px;
 	}
 
+	.step-card {
+		padding: 18px;
+	}
+
+	.step-header {
+		margin-bottom: 16px;
+	}
+
+	.showtime-sidebar {
+		padding: 18px;
+	}
+
+	.btn-back-top {
+		padding: 8px 14px;
+		font-size: 13px;
+	}
+
+	/* Branch cards: name + city on the left, radio dot on the right, and the
+	   showtimes line tucked under the name instead of on its own tall row */
 	.branch-option {
-		flex-direction: column;
-		align-items: flex-start;
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: center;
+		column-gap: 12px;
+		row-gap: 4px;
+		padding: 14px;
 	}
 
 	.branch-option-right {
-		width: 100%;
-		justify-content: space-between;
+		display: contents;
+	}
+
+	.branch-option-left {
+		grid-column: 1;
+		grid-row: 1;
+	}
+
+	.branch-hours {
+		grid-column: 1;
+		grid-row: 2;
+		margin-left: 48px; /* lines up with the text, past the 34px icon + 14px gap */
+	}
+
+	.radio-dot {
+		grid-column: 2;
+		grid-row: 1 / span 2;
 	}
 }

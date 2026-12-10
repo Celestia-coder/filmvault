@@ -772,15 +772,9 @@ function SignUp() {
 					{/* Left column */}
 					<div className="signup-intro">
 						<h1 className="signup-heading">
-							YOUR
+							Your <span className="text-red">gateway</span> to
 							<br />
-							<span className="text-red">GATEWAY</span>
-							<br />
-							TO THE
-							<br />
-							BIG
-							<br />
-							SCREEN
+							the big screen
 						</h1>
 
 						<p className="signup-subtext">
@@ -796,11 +790,11 @@ function SignUp() {
 							))}
 						</div>
 
-						{step === 1 && (
+						{/* {step === 1 && (
 							<Link to="/" className="btn-outline btn-back-page">
 								← Back
 							</Link>
-						)}
+						)} */}
 					</div>
 
 					{/* Right column */}

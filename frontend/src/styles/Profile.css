@@ -497,9 +497,18 @@
 	}
 }
 
+/* Phones + small tablets: the navbar is in-flow here and brings its own spacing,
+   and the footer brings its own top margin, so only small gaps are needed */
+@media (max-width: 768px) {
+	.profile-page {
+		min-height: auto;
+		padding: 24px 20px 16px;
+	}
+}
+
 @media (max-width: 640px) {
 	.profile-page {
-		padding: 120px 16px 48px;
+		padding: 24px 16px 16px;
 	}
 
 	.profile-banner {

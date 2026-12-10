@@ -278,15 +278,9 @@ function Login() {
 				<div className="login-layout">
 					<div className="login-intro">
 						<h1 className="login-heading">
-							YOUR
+							YOUR <span className="text-red">GATEWAY</span> TO
 							<br />
-							<span className="text-red">GATEWAY</span>
-							<br />
-							TO THE
-							<br />
-							BIG
-							<br />
-							SCREEN
+							THE BIG SCREEN
 						</h1>
 						<p className="login-subtext">
 							FilmVault is your all-in-one movie ticketing

@@ -169,26 +169,39 @@
 }
 
 @media (max-width: 768px) {
+	/* Two rows: logo + icons on top, full-width links pill underneath */
+	/* In-flow on phones (not absolute) so the extra bottom padding becomes the
+	   breathing room between the navbar and whatever page content follows */
 	.navbar {
-		height: 72px;
-		padding: 0 16px;
+		position: relative;
+		height: auto;
+		flex-wrap: wrap;
+		padding: 16px 16px 40px;
+		row-gap: 10px;
 	}
 
 	.navbar-logo {
-		font-size: 1.1rem;
+		order: 1;
+		font-size: 1.5rem;
 	}
 
-	/* In-flow (not absolutely centered) so logo, links and icons can't overlap */
+	.navbar-icons {
+		order: 2;
+	}
+
 	.navbar-links {
+		order: 3;
 		position: static;
 		transform: none;
+		width: 100%;
+		justify-content: space-around;
 		gap: 0;
 		padding: 6px 8px;
 	}
 
 	.navbar-links a {
-		font-size: 0.85rem;
-		padding: 6px 8px;
+		font-size: 0.9rem;
+		padding: 6px 12px;
 	}
 
 	.navbar-icons {
@@ -197,38 +210,40 @@
 	}
 
 	.icon-img {
-		width: 36px;
+		width: 44px;
 	}
 
 	.navbar-search-wrapper {
-		width: 36px;
-		height: 36px;
+		width: 44px;
+		height: 44px;
 	}
 
+	/* Open search covers the top row (logo + icons) only, not the links pill */
 	.navbar-search--open {
+		top: 38px;
 		left: 16px;
 		right: 16px;
 	}
 }
 
-/* Phones: leave a clear gap between the logo and the links pill */
+/* Small phones */
 @media (max-width: 480px) {
-	.navbar {
-		gap: 8px;
-	}
-
 	.navbar-logo {
-		font-size: 1rem;
+		font-size: 1.4rem;
 	}
 
 	.navbar-links a {
-		font-size: 0.8rem;
-		padding: 6px;
+		font-size: 0.85rem;
+		padding: 6px 8px;
 	}
 }
 
 /* iPad (portrait + landscape): larger nav text */
 @media (min-width: 769px) and (max-width: 1400px) {
-	.navbar-logo { font-size: 1.7rem; }
-	.navbar-links a { font-size: 1.1rem; }
+	.navbar-logo {
+		font-size: 1.7rem;
+	}
+	.navbar-links a {
+		font-size: 1.1rem;
+	}
 }

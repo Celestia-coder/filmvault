@@ -1252,6 +1252,8 @@ function Checkout() {
 										}
 										onClick={() => setPaymentMethod(m.id)}
 										aria-pressed={paymentMethod === m.id}
+										aria-label={m.name}
+										title={m.name}
 									>
 										<span
 											className="co-pay-logo"

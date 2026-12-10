@@ -18,25 +18,36 @@ function Navbar() {
 	const { pathname } = useLocation();
 	const [searchParams] = useSearchParams();
 
-	// Active movie search lives in the URL (/movies?title=...), so start open with it
-	const activeTitle = pathname === "/movies" ? searchParams.get("title") ?? "" : "";
-	const [searchOpen, setSearchOpen] = useState(Boolean(activeTitle));
-	const [searchValue, setSearchValue] = useState(activeTitle);
+	// Active movie search lives in the URL (/movies?title=...). The bar itself always
+	// starts collapsed to the icon, including right after a search.
+	const activeTitle =
+		pathname === "/movies" ? (searchParams.get("title") ?? "") : "";
+	const [searchOpen, setSearchOpen] = useState(false);
+	const [searchValue, setSearchValue] = useState("");
 	const searchInputRef = useRef(null);
 	const searchWrapperRef = useRef(null);
 
-	const closeSearch = useCallback(() => {
-		setSearchOpen(false);
-		setSearchValue("");
-		// Drop an active search so the grid shows every movie again
-		if (activeTitle) navigate("/movies");
-	}, [activeTitle, navigate]);
+	// Collapses the bar back to the icon. Only the × button (clearFilter = true)
+	// also drops the active search so the grid shows every movie again.
+	const closeSearch = useCallback(
+		(clearFilter = false) => {
+			setSearchOpen(false);
+			setSearchValue("");
+			if (clearFilter && activeTitle) navigate("/movies");
+		},
+		[activeTitle, navigate],
+	);
 
 	// Enter runs the search on the movies grid
 	const handleSearchSubmit = (event) => {
 		event.preventDefault();
 		const title = searchValue.trim();
-		navigate(title ? `/movies?title=${encodeURIComponent(title)}` : "/movies");
+		navigate(
+			title ? `/movies?title=${encodeURIComponent(title)}` : "/movies",
+		);
+		// Go back to the icon once the search has run
+		setSearchOpen(false);
+		setSearchValue("");
 	};
 
 	const handleSearchToggle = () => {
@@ -95,14 +106,21 @@ function Navbar() {
 			<div className="navbar-icons">
 				<div className="navbar-search-wrapper" ref={searchWrapperRef}>
 					{searchOpen ? (
-						<form className="navbar-search navbar-search--open" onSubmit={handleSearchSubmit}>
+						<form
+							className="navbar-search navbar-search--open"
+							onSubmit={handleSearchSubmit}
+						>
 							<button
 								type="button"
 								className="navbar-search-icon-btn"
 								aria-label="Close search"
 								onClick={handleSearchToggle}
 							>
-								<img src={searchIcon} alt="" className="navbar-search-icon-img" />
+								<img
+									src={searchIcon}
+									alt=""
+									className="navbar-search-icon-img"
+								/>
 							</button>
 							<input
 								ref={searchInputRef}
@@ -110,13 +128,15 @@ function Navbar() {
 								className="navbar-search-input"
 								placeholder="Search movies"
 								value={searchValue}
-								onChange={(event) => setSearchValue(event.target.value)}
+								onChange={(event) =>
+									setSearchValue(event.target.value)
+								}
 							/>
 							<button
 								type="button"
 								className="navbar-search-clear"
 								aria-label="Clear search"
-								onClick={closeSearch}
+								onClick={() => closeSearch(true)}
 							>
 								×
 							</button>

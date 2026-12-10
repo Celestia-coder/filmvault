@@ -1179,10 +1179,10 @@
 
 /* "Open payment page" is a link styled as this button */
 a.co-modal-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	text-decoration: none;
 }
 
 .co-modal-btn:hover {
@@ -1618,50 +1618,182 @@ a.co-modal-btn {
 
 /* ---------- Responsive: stack summary under the form (tablet + mobile) ---------- */
 @media (max-width: 1100px) {
-  .checkout-layout {
-    flex-direction: column;
-    align-items: stretch;
-  }
+	.checkout-layout {
+		flex-direction: column;
+		align-items: stretch;
+	}
 
-  .checkout-sidebar {
-    width: 100%;
-  }
+	.checkout-sidebar {
+		width: 100%;
+	}
 }
 
 @media (max-width: 768px) {
-  .checkout-header {
-    padding-top: 110px;
-  }
+	.checkout-header {
+		padding-top: 110px;
+	}
 
-  .checkout-layout {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
+	.checkout-layout {
+		padding-left: 16px;
+		padding-right: 16px;
+	}
 }
 
 /* ---------- Senior free-ticket promo: "I live in Taguig City" ---------- */
 .co-taguig {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 12px 0;
-  padding: 10px 12px;
-  border: 1px solid var(--co-divider);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #d6d6d6;
-  font-size: 13px;
-  line-height: 1.45;
-  cursor: pointer;
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	margin: 12px 0;
+	padding: 10px 12px;
+	border: 1px solid var(--co-divider);
+	border-radius: 8px;
+	background: rgba(255, 255, 255, 0.04);
+	color: #d6d6d6;
+	font-size: 13px;
+	line-height: 1.45;
+	cursor: pointer;
 }
 
 .co-taguig input {
-  margin-top: 3px;
-  flex-shrink: 0;
-  accent-color: var(--color-green);
+	margin-top: 3px;
+	flex-shrink: 0;
+	accent-color: var(--color-green);
 }
 
 .co-taguig strong {
-  color: var(--color-white);
-  font-weight: 600;
+	color: var(--color-white);
+	font-weight: 600;
+}
+
+/* ---------- Phones: spacing, ticket rows and payment logos ---------- */
+@media (max-width: 768px) {
+	/* The navbar is in-flow here and brings its own spacing, and the footer
+	   brings its own top margin, so only small gaps are needed */
+	.checkout-hero {
+		min-height: auto;
+		padding-bottom: 0;
+	}
+
+	.checkout-header {
+		padding: 24px 20px 0;
+		gap: 16px;
+	}
+
+	/* Heading on the left, Back button stays on the right */
+	.checkout-heading-block {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.co-btn-back {
+		padding: 8px 14px;
+		font-size: 13px;
+	}
+
+	.checkout-layout {
+		padding: 20px 20px 16px;
+		gap: 16px;
+	}
+
+	.checkout-main {
+		gap: 16px;
+	}
+}
+
+@media (max-width: 600px) {
+	.co-card-header {
+		padding: 14px 18px;
+	}
+
+	.co-card-body {
+		padding: 18px;
+	}
+
+	/* Ticket row: seat badge + details on top, the ticket-type select below
+	   (it used to squeeze "Seat A1 · Row A" into a narrow column) */
+	.co-seat-row {
+		flex-wrap: wrap;
+	}
+
+	.co-select-wrap {
+		order: 3;
+		width: 100%;
+	}
+
+	.co-id-fields {
+		flex-direction: column;
+	}
+
+	/* Payment: just the logo. Two equal columns that never overflow the card. */
+	.co-card-body.co-pay-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+		padding: 18px;
+	}
+
+	.co-pay-option {
+		justify-content: center;
+		height: 64px;
+		padding: 0;
+	}
+
+	.co-pay-text,
+	.co-radio {
+		display: none;
+	}
+
+	.co-pay-logo {
+		width: 48px;
+		height: 48px;
+		font-size: 11px;
+	}
+
+	.co-pay-option.selected {
+		border-color: var(--color-red);
+		box-shadow: 0 0 0 2px rgba(238, 17, 43, 0.35);
+	}
+
+	.co-summary-movie,
+	.co-summary-section {
+		padding-left: 18px;
+		padding-right: 18px;
+	}
+}
+
+/* ---------- Pop-up buttons: one row on phones ---------- */
+@media (max-width: 480px) {
+	.co-confirm-actions {
+		flex-direction: row;
+		gap: 10px;
+	}
+
+	.co-confirm-actions .co-modal-btn {
+		width: auto;
+		min-height: 44px;
+		padding: 10px 8px;
+		font-size: 12px;
+		white-space: nowrap;
+	}
+
+	/* Secondary button (Edit booking / Cancel) is narrower; the main one gets the room */
+	.co-confirm-actions .co-modal-btn--ghost {
+		flex: 0 0 34%;
+	}
+
+	.co-confirm-actions .co-modal-btn:not(.co-modal-btn--ghost) {
+		flex: 1;
+	}
+}
+
+/* ---------- Success pop-up: icon on top (phones) ---------- */
+@media (max-width: 600px) {
+	.co-modal-head {
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.co-modal-head .co-modal-title {
+		font-size: 24px;
+	}
 }

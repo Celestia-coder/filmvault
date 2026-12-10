@@ -77,7 +77,9 @@
 
 /* ---------- Responsive ---------- */
 @media (max-width: 768px) {
+	/* Gap above the footer lives outside it, so every page gets the same space */
 	.footer {
+		margin-top: 48px;
 		padding: 44px 20px 24px;
 	}
 
@@ -94,6 +96,15 @@
 		max-width: none;
 	}
 
+	/* Brand blurb is hidden on phones; the name stays */
+	.footer-brand p {
+		display: none;
+	}
+
+	.footer-brand h3 {
+		margin-bottom: 0;
+	}
+
 	.footer-bottom {
 		flex-direction: column;
 		align-items: flex-start;
@@ -107,9 +118,17 @@
 
 /* iPad (portrait + landscape): larger footer text */
 @media (min-width: 769px) and (max-width: 1400px) {
-  .footer-brand h3 { font-size: 20px; }
-  .footer-brand p,
-  .footer-column a { font-size: 16px; }
-  .footer-column h4 { font-size: 17px; }
-  .footer-bottom { font-size: 15px; }
+	.footer-brand h3 {
+		font-size: 20px;
+	}
+	.footer-brand p,
+	.footer-column a {
+		font-size: 16px;
+	}
+	.footer-column h4 {
+		font-size: 17px;
+	}
+	.footer-bottom {
+		font-size: 15px;
+	}
 }

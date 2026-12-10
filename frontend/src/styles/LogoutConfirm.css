@@ -110,12 +110,15 @@
 	}
 
 	.logout-confirm-actions {
-		flex-direction: column;
+		flex-direction: row;
+		gap: 10px;
 	}
 
 	.logout-confirm-btn {
 		max-width: none;
-		width: 100%;
+		width: auto;
+		min-height: 44px;
+		padding: 10px 8px;
 	}
 }
 

@@ -46,16 +46,16 @@
 }
 
 .movie-layout {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 56px;
-    width: 100%;
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 120px 40px 60px;
-    box-sizing: border-box;
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 56px;
+	width: 100%;
+	max-width: 1400px;
+	margin: 0 auto;
+	padding: 120px 40px 60px;
+	box-sizing: border-box;
 }
 
 /* ---------- Poster ---------- */
@@ -78,8 +78,8 @@
 /* ---------- Details column ---------- */
 
 .movie-details {
-    flex: 0 1 760px;
-    min-width: 0;
+	flex: 0 1 760px;
+	min-width: 0;
 }
 
 .movie-status {
@@ -353,17 +353,52 @@
 	}
 }
 
+/* Phones + small tablets: the navbar is in-flow here and brings its own spacing,
+   and the footer brings its own top margin, so only small gaps are needed */
+@media (max-width: 768px) {
+	.movie-hero {
+		min-height: auto;
+		padding-bottom: 0;
+	}
+
+	.movie-layout {
+		padding: 24px 20px 16px;
+		gap: 32px;
+	}
+
+	.movie-not-found {
+		padding-top: 24px;
+	}
+}
+
 @media (max-width: 520px) {
 	.movie-meta-grid {
 		gap: 20px;
 	}
 
+	/* Buy Tickets gets the full row; Watch Trailer and Back share the next one */
 	.movie-actions {
-		flex-direction: column;
-		align-items: stretch;
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 16px 10px;
+	}
+
+	.movie-actions > *:not(.movie-actions-hint) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		padding: 12px 10px;
+		font-size: 14px;
+		white-space: nowrap;
+	}
+
+	.movie-actions > .btn-buy-tickets {
+		grid-column: 1 / -1;
 	}
 
 	.movie-actions-hint {
+		grid-column: 1 / -1;
 		order: 3;
 	}
 }

@@ -2,6 +2,9 @@
 // Image uploads to Cloudinary. Mounted at /api/upload (see server.js).
 
 const express = require("express");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
 const cloudinary = require("../config/cloudinary");
 const {
 	posterUpload,
@@ -30,6 +33,22 @@ const posterLimit = rateLimit({
 	message: "Too many poster uploads. Please try again in a while.",
 });
 
+// Offline demo backup (OFFLINE_MODE=true in the local .env only): save the image
+// in backend/uploads instead of Cloudinary. server.js serves that folder.
+const OFFLINE = process.env.OFFLINE_MODE === "true";
+const EXT = {
+	"image/jpeg": ".jpg",
+	"image/png": ".png",
+	"image/webp": ".webp",
+};
+const saveLocally = async (req, subfolder) => {
+	const dir = path.join(__dirname, "..", "uploads", subfolder);
+	await fs.promises.mkdir(dir, { recursive: true });
+	const name = `${crypto.randomBytes(12).toString("hex")}${EXT[req.file.mimetype] ?? ".jpg"}`;
+	await fs.promises.writeFile(path.join(dir, name), req.file.buffer);
+	return `${req.protocol}://${req.get("host")}/uploads/${subfolder}/${name}`;
+};
+
 // Sends an in-memory file to Cloudinary and resolves with the upload result.
 const uploadBuffer = (buffer, options) =>
 	new Promise((resolve, reject) => {
@@ -50,6 +69,8 @@ router.post(
 	checkRealImage,
 	async (req, res) => {
 		try {
+			if (OFFLINE)
+				return res.json({ url: await saveLocally(req, "posters") });
 			const result = await uploadBuffer(req.file.buffer, {
 				folder: "filmvault/posters",
 			});
@@ -71,6 +92,8 @@ router.post(
 	checkRealImage,
 	async (req, res) => {
 		try {
+			if (OFFLINE)
+				return res.json({ url: await saveLocally(req, "profiles") });
 			const result = await uploadBuffer(req.file.buffer, {
 				folder: "filmvault/profiles",
 				transformation: [

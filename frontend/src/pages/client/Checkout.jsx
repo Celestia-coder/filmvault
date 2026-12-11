@@ -108,6 +108,7 @@ const IconInfo = (p) => (
 /* Constants                                                        */
 /* ---------------------------------------------------------------- */
 
+const OFFLINE = import.meta.env.VITE_OFFLINE_MODE === "true"; // offline demo backup (set in frontend/.env.local only)
 const DISCOUNT_RATE = 0.2; // PWD + Senior Citizen
 const BOOKING_FEE_PER_TICKET = 30; // ₱30 per ticket, never discounted (waived on a free ticket)
 
@@ -1237,7 +1238,11 @@ function Checkout() {
 							<CardHeader
 								step="3"
 								title="Payment Method"
-								subtitle="Protected payment · encrypted and secure"
+								subtitle={
+									OFFLINE
+										? "Demo mode · no real payment is made"
+										: "Protected payment · encrypted and secure"
+								}
 							/>
 							<div className="co-card-body co-pay-grid">
 								{PAYMENT_METHODS.map((m) => (

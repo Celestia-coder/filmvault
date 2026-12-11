@@ -18,6 +18,14 @@ const {
 
 const bookingNotifier = createBookingNotifier();
 
+// Offline demo backup (OFFLINE_MODE=true in the local .env only): no Xendit, the
+// "Pay" button simply confirms the booking. Off everywhere else.
+const offlineDemoPayment = {
+	verifyPayment: async () => ({ ok: true }),
+};
+const defaultPaymentVerifier =
+	process.env.OFFLINE_MODE === "true" ? offlineDemoPayment : paymentService;
+
 const MAX_SEATS_PER_BOOKING = 8; // 1 to 8 tickets per transaction
 const MAX_SNACK_QUANTITY = 10; // per snack, same as the Checkout page
 const TICKET_TYPE_NAMES = { regular: "Regular", senior: "Senior", pwd: "PWD" };
@@ -452,7 +460,7 @@ const discardIdFile = (file) => {
 const createCreateBooking =
 	({
 		db = pool,
-		paymentVerifier = paymentService,
+		paymentVerifier = defaultPaymentVerifier,
 		notifier = bookingNotifier,
 	} = {}) =>
 	async (req, res) => {

@@ -3,6 +3,7 @@
 require("dotenv").config(); // must stay first so .env values are loaded before anything else
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 
 const authRoutes = require("./routes/authRoutes");
 const movieRoutes = require("./routes/movieRoutes");
@@ -107,6 +108,12 @@ app.use(
 
 // Read JSON request bodies (req.body)
 app.use(express.json());
+
+// Offline demo backup only (OFFLINE_MODE=true in the local .env): uploaded profile
+// photos and posters are saved in backend/uploads and served from here.
+if (process.env.OFFLINE_MODE === "true") {
+	app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+}
 
 app.use(require("./middleware/authenticate"));
 

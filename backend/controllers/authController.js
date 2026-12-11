@@ -24,13 +24,20 @@ const otpService = createOtpService();
 // Profile photos must be images uploaded to our own Cloudinary folder
 // (POST /api/upload/profile), so the column can't hold links to other sites.
 const MAX_PHOTO_URL_LENGTH = 500; // matches USER.profile_photo_url
+// Offline demo backup (OFFLINE_MODE=true in the local .env only): photos are saved on
+// this computer, so the backend's own /uploads/profiles/ address is accepted too.
+const OFFLINE = process.env.OFFLINE_MODE === "true";
 const isOurProfilePhoto = (url) =>
 	typeof url === "string" &&
 	url.length <= MAX_PHOTO_URL_LENGTH &&
-	url.startsWith(
+	((url.startsWith(
 		`https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload/`,
 	) &&
-	url.includes("/filmvault/profiles/");
+		url.includes("/filmvault/profiles/")) ||
+		(OFFLINE &&
+			/^https?:\/\/[^/\s]+\/uploads\/profiles\/[0-9a-f]+\.(jpg|png|webp)$/.test(
+				url,
+			)));
 
 // "" when `dob` ("YYYY-MM-DD") is a real past date making the person at least
 // MIN_AGE today, otherwise the message to send back.

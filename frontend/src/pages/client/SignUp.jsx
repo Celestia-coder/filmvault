@@ -23,6 +23,8 @@ import GoogleButton from "../../components/GoogleButton.jsx";
 import heroBg from "../../assets/images/hero-bg.png";
 import "../../styles/SignUp.css";
 
+const OFFLINE = import.meta.env.VITE_OFFLINE_MODE === "true"; // offline demo backup (frontend/.env.local only)
+
 const IconUser = (props) => (
 	<svg
 		width="16"
@@ -991,25 +993,35 @@ function SignUp() {
 									Create My Account
 								</button>
 
-								<div className="divider">or sign up with</div>
+								{!OFFLINE && (
+									<>
+										<div className="divider">
+											or sign up with
+										</div>
 
-								<GoogleButton
-									text="signup_with"
-									onCredential={handleGoogleCredential}
-									onError={setGoogleError}
-								>
-									<button
-										type="button"
-										className="btn-google"
-										tabIndex={-1}
-									>
-										<IconGoogle />
-										Continue with Google
-									</button>
-								</GoogleButton>
+										<GoogleButton
+											text="signup_with"
+											onCredential={
+												handleGoogleCredential
+											}
+											onError={setGoogleError}
+										>
+											<button
+												type="button"
+												className="btn-google"
+												tabIndex={-1}
+											>
+												<IconGoogle />
+												Continue with Google
+											</button>
+										</GoogleButton>
 
-								{googleError && (
-									<p className="field-error">{googleError}</p>
+										{googleError && (
+											<p className="field-error">
+												{googleError}
+											</p>
+										)}
+									</>
 								)}
 
 								<p className="signin-hint">

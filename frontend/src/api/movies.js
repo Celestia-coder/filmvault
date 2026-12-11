@@ -137,6 +137,8 @@ const postersByFilename = Object.fromEntries(
 export function resolvePoster(poster) {
 	if (!poster) return placeholderPoster;
 	if (/^https?:\/\//i.test(poster)) return poster;
+	// Offline demo: posters saved in frontend/public/posters (served by Vite, no internet needed).
+	if (poster.startsWith("/posters/")) return poster;
 	return (
 		postersByFilename[poster.split("/").pop().toLowerCase()] ??
 		placeholderPoster

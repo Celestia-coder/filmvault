@@ -11,6 +11,8 @@ import { saveUser } from "../../api/session.js";
 import { saveToken } from "../../api/authToken.js";
 import "../../styles/Login.css";
 
+const OFFLINE = import.meta.env.VITE_OFFLINE_MODE === "true"; // offline demo backup (frontend/.env.local only)
+
 const IconMail = (props) => (
 	<svg
 		width="16"
@@ -416,23 +418,32 @@ function Login() {
 								{submitting ? "Logging in…" : "Login"}
 							</button>
 
-							<div className="divider">or continue with</div>
+							{!OFFLINE && (
+								<>
+									<div className="divider">
+										or continue with
+									</div>
 
-							<GoogleButton
-								text="signin_with"
-								onCredential={handleGoogleCredential}
-								onError={(message) =>
-									setStatus({ type: "error", message })
-								}
-							>
-								<button
-									type="button"
-									className="btn-google"
-									tabIndex={-1}
-								>
-									<IconGoogle /> Continue with Google
-								</button>
-							</GoogleButton>
+									<GoogleButton
+										text="signin_with"
+										onCredential={handleGoogleCredential}
+										onError={(message) =>
+											setStatus({
+												type: "error",
+												message,
+											})
+										}
+									>
+										<button
+											type="button"
+											className="btn-google"
+											tabIndex={-1}
+										>
+											<IconGoogle /> Continue with Google
+										</button>
+									</GoogleButton>
+								</>
+							)}
 
 							<p className="signup-hint">
 								Don't have an account?{" "}

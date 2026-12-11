@@ -114,7 +114,9 @@ export const PAYMENT_METHODS = [
 
 // "gcash" -> "GCash". Unknown/old values (e.g. "simulated") are shown as saved.
 export const paymentMethodName = (id) =>
-	PAYMENT_METHODS.find((m) => m.id === id)?.name ?? id;
+	id === "simulated"
+		? "Demo payment"
+		: (PAYMENT_METHODS.find((m) => m.id === id)?.name ?? id);
 
 // Only a confirmed, paid booking gets a QR code and a downloadable ticket.
 export const isValidTicket = (booking) =>

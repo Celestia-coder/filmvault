@@ -2,8 +2,6 @@
 
 FilmVault is a web-based movie ticketing system for three cinema branches in Taguig City. Customers can browse movies, pick showtimes and seats, and pay for tickets online. Branch administrators manage movies, schedules, seats and bookings for their own branch.
 
-Built for **Software Engineering 2**, BSCS 4-2, Polytechnic University of the Philippines (College of Computer and Information Sciences).
-
 **Live demo:** https://filmvault-2pbe.onrender.com
 (The free server sleeps when unused, so the first load can take up to a minute.)
 
